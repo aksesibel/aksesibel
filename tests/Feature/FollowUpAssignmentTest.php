@@ -138,6 +138,37 @@ class FollowUpAssignmentTest extends TestCase
         ]);
     }
 
+    public function test_report_with_open_assignment_cannot_be_assigned_again(): void
+    {
+        $payload = [
+            'report_id' => $this->reportInFollowUp->report_id,
+            'assigned_to' => $this->officer->id,
+        ];
+
+        $this->actingAs($this->admin)
+            ->post(route('follow-up-assignments.store'), $payload)
+            ->assertSessionHasNoErrors();
+
+        foreach (['assigned', 'in_progress'] as $openStatus) {
+            FollowUpAssignment::query()->update(['assignment_status' => $openStatus]);
+
+            $this->actingAs($this->admin)
+                ->post(route('follow-up-assignments.store'), $payload)
+                ->assertSessionHasErrors('report_id');
+        }
+
+        $this->assertDatabaseCount('follow_up_assignments', 1);
+
+        // Setelah penugasan selesai, laporan boleh ditugaskan lagi.
+        FollowUpAssignment::query()->update(['assignment_status' => 'completed']);
+
+        $this->actingAs($this->admin)
+            ->post(route('follow-up-assignments.store'), $payload)
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseCount('follow_up_assignments', 2);
+    }
+
     public function test_officer_cannot_create_assignment(): void
     {
         $this->actingAs($this->officer)

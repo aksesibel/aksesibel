@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class FollowUpAssignmentController extends Controller
@@ -180,6 +181,19 @@ class FollowUpAssignmentController extends Controller
         $validated = $request->validated();
 
         $assignment = DB::transaction(function () use ($validated, $request) {
+            // Kunci baris laporan agar dua permintaan bersamaan tidak sama-sama lolos.
+            Report::whereKey($validated['report_id'])->lockForUpdate()->firstOrFail();
+
+            $hasOpenAssignment = FollowUpAssignment::where('report_id', $validated['report_id'])
+                ->whereIn('assignment_status', ['assigned', 'in_progress'])
+                ->exists();
+
+            if ($hasOpenAssignment) {
+                throw ValidationException::withMessages([
+                    'report_id' => 'Laporan ini masih memiliki penugasan yang berjalan.',
+                ]);
+            }
+
             return FollowUpAssignment::create([
                 'report_id' => $validated['report_id'],
                 'assigned_to' => $validated['assigned_to'],

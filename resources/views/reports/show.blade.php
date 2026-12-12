@@ -5,86 +5,57 @@
 @section('breadcrumb', 'Detail Laporan')
 
 @section('content')
-<div class="d-flex justify-content-between align-items-center mb-4">
+<div class="page-heading">
     <div>
-        <h4 class="fw-bold mb-1">Detail Laporan</h4>
-        <p class="text-muted mb-0">{{ $report->report_number }}</p>
+        <h1>Detail Laporan</h1>
+        <p>{{ $report->report_number }}</p>
     </div>
-
-    <a href="{{ route('reports.index') }}"
-       class="btn btn-outline-secondary">
-        Kembali
-    </a>
+    <a href="{{ route('reports.index') }}" class="button-secondary">Kembali</a>
 </div>
 
-@if(session('success'))
-    <div class="alert alert-success">{{ session('success') }}</div>
-@endif
-
-<div class="content-card mb-4">
-    <div class="d-flex justify-content-between align-items-start mb-4">
-        <div>
-            <h5 class="fw-bold">{{ $report->report_title ?? $report->report_number }}</h5>
-            <p class="text-muted mb-0">
-                Dibuat {{ $report->created_at?->format('d M Y H:i') ?? '-' }}
-            </p>
+<section class="panel" aria-labelledby="report-summary">
+    <div class="mb-5 flex flex-wrap items-start justify-between gap-3">
+        <div class="min-w-0">
+            <h2 id="report-summary">{{ $report->report_title ?? $report->report_number }}</h2>
+            <p class="text-sm text-slate-600">Dibuat {{ $report->created_at?->format('d M Y H:i') ?? '-' }}</p>
         </div>
-        <span class="badge bg-warning text-dark">
-            {{ $report->status->status_name ?? '-' }}
-        </span>
+        <x-verification-status-badge :status="$report->status?->status_name" />
     </div>
 
-    <div class="row g-3">
-        <div class="col-md-6">
-            <small class="text-muted">Fasilitas</small>
-            <p class="fw-semibold">{{ $report->facility->name ?? '-' }}</p>
+    <dl class="grid gap-4 md:grid-cols-2">
+        <div>
+            <dt class="text-sm text-slate-600">Fasilitas</dt>
+            <dd class="font-semibold">{{ $report->facility->name ?? '-' }}</dd>
         </div>
-
-        <div class="col-md-6">
-            <small class="text-muted">Item Aksesibilitas</small>
-            <p class="fw-semibold">
-                {{ $report->facilityAccessibility?->accessibilityType?->type_name ?? 'Tidak terkait item aksesibilitas tertentu' }}
-            </p>
-
+        <div>
+            <dt class="text-sm text-slate-600">Item Aksesibilitas</dt>
+            <dd class="font-semibold">{{ $report->facilityAccessibility?->accessibilityType?->type_name ?? 'Tidak terkait item aksesibilitas tertentu' }}</dd>
             @if($report->facilityAccessibility?->location_description)
-                <small class="text-muted">
-                    {{ $report->facilityAccessibility->location_description }}
-                </small>
+                <dd class="text-sm text-slate-600">{{ $report->facilityAccessibility->location_description }}</dd>
             @endif
         </div>
-
-        <div class="col-md-6">
-            <small class="text-muted">Kategori Kendala</small>
-            <p class="fw-semibold">
-                {{ $report->issueCategory->category_name ?? '-' }}
-            </p>
+        <div>
+            <dt class="text-sm text-slate-600">Kategori Kendala</dt>
+            <dd class="font-semibold">{{ $report->issueCategory->category_name ?? '-' }}</dd>
         </div>
-
-        <div class="col-md-6">
-            <small class="text-muted">Tanggal Kejadian</small>
-            <p class="fw-semibold">
-                {{ $report->incident_date?->format('d M Y') ?? '-' }}
-            </p>
+        <div>
+            <dt class="text-sm text-slate-600">Tanggal Kejadian</dt>
+            <dd class="font-semibold">{{ $report->incident_date?->format('d M Y') ?? '-' }}</dd>
         </div>
-
-        <div class="col-md-6">
-            <small class="text-muted">Lokasi Spesifik</small>
-            <p class="fw-semibold">{{ $report->specific_location ?? '-' }}</p>
+        <div>
+            <dt class="text-sm text-slate-600">Lokasi Spesifik</dt>
+            <dd class="font-semibold">{{ $report->specific_location ?? '-' }}</dd>
         </div>
-
-        <div class="col-12">
-            <small class="text-muted">Deskripsi Kendala</small>
-            <p style="white-space: pre-line;">{{ $report->description }}</p>
+        <div class="md:col-span-2">
+            <dt class="text-sm text-slate-600">Deskripsi Kendala</dt>
+            <dd class="whitespace-pre-line">{{ $report->description }}</dd>
         </div>
-
-        <div class="col-12">
-            <small class="text-muted">Privasi</small>
-            <p>
-                {{ $report->is_anonymous ? 'Nama disembunyikan pada tampilan publik' : 'Nama tidak disembunyikan' }}
-            </p>
+        <div class="md:col-span-2">
+            <dt class="text-sm text-slate-600">Privasi</dt>
+            <dd>{{ $report->is_anonymous ? 'Nama disembunyikan pada tampilan publik' : 'Nama tidak disembunyikan' }}</dd>
         </div>
-    </div>
-</div>
+    </dl>
+</section>
 
 <section class="panel" aria-labelledby="report-timeline">
     <h2 id="report-timeline">Kronologi laporan</h2>
@@ -98,24 +69,19 @@
         @endforeach
     </ol>
 </section>
-<div class="content-card">
-    <h5 class="fw-bold mb-3">Bukti Pendukung</h5>
+<section class="panel" aria-labelledby="report-evidence">
+    <h2 id="report-evidence">Bukti Pendukung</h2>
 
     @if($report->evidences->isEmpty())
-        <p class="text-muted mb-0">Belum ada bukti pendukung.</p>
+        <p class="mt-3 text-slate-600">Belum ada bukti pendukung.</p>
     @else
-        <div class="row g-3">
+        <div class="mt-4 grid gap-4 sm:grid-cols-3">
             @foreach($report->evidences as $evidence)
-                <div class="col-md-4">
-                    <a href="{{ asset('storage/' . $evidence->file_path) }}"
-                       target="_blank">
-                        <img src="{{ asset('storage/' . $evidence->file_path) }}"
-                             alt="Bukti laporan"
-                             class="img-fluid rounded border">
-                    </a>
-                </div>
+                <a href="{{ asset('storage/' . $evidence->file_path) }}" target="_blank">
+                    <img src="{{ asset('storage/' . $evidence->file_path) }}" alt="Bukti laporan" class="h-auto max-w-full rounded-lg border border-slate-300">
+                </a>
             @endforeach
         </div>
     @endif
-</div>
+</section>
 @endsection
