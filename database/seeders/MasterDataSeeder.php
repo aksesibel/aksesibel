@@ -6,7 +6,7 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Data master awal. Isinya CONTOH, silakan sesuaikan dengan dokumen proposal.
+ * Data master bersama. Peran mengikuti proposal; peran lama tetap dipertahankan.
  * Aman dijalankan berulang kali (tidak membuat duplikat).
  */
 class MasterDataSeeder extends Seeder
@@ -16,8 +16,7 @@ class MasterDataSeeder extends Seeder
         $this->seed('roles', 'role_name', [
             ['role_name' => 'Admin'],
             ['role_name' => 'Masyarakat'],
-            ['role_name' => 'Verifikator'],
-            ['role_name' => 'Petugas Tindak Lanjut'],
+            ['role_name' => 'Pengelola Fasilitas'],
         ]);
 
         $this->seed('verification_statuses', 'status_name', [
@@ -28,13 +27,49 @@ class MasterDataSeeder extends Seeder
             ['status_name' => 'Selesai'],
         ]);
 
-        $this->seed('facility_categories', 'category_name', [
-            ['category_name' => 'Taman'],
-            ['category_name' => 'Fasilitas Kesehatan'],
-            ['category_name' => 'Pendidikan'],
-            ['category_name' => 'Transportasi Umum'],
-            ['category_name' => 'Perkantoran Pemerintah'],
-        ]);
+        // Kategori fasilitas — 4 kategori utama yang dapat dikelola admin
+        $categories = [
+            [
+                'category_name' => 'Transportasi',
+                'slug'          => 'transportasi',
+                'description'   => 'Stasiun, terminal, halte, bandara, dan fasilitas transportasi publik lainnya.',
+                'icon'          => 'Train',
+                'is_active'     => true,
+                'sort_order'    => 1,
+            ],
+            [
+                'category_name' => 'Taman',
+                'slug'          => 'taman',
+                'description'   => 'Taman kota, ruang terbuka hijau, dan taman bermain.',
+                'icon'          => 'Trees',
+                'is_active'     => true,
+                'sort_order'    => 2,
+            ],
+            [
+                'category_name' => 'Rumah Sakit',
+                'slug'          => 'rumah-sakit',
+                'description'   => 'Rumah sakit, puskesmas, klinik, dan fasilitas kesehatan lainnya.',
+                'icon'          => 'Hospital',
+                'is_active'     => true,
+                'sort_order'    => 3,
+            ],
+            [
+                'category_name' => 'Gedung Pelayanan Publik',
+                'slug'          => 'gedung-pelayanan-publik',
+                'description'   => 'Kantor kelurahan, kecamatan, Samsat, perpustakaan, dan kantor pelayanan publik lainnya.',
+                'icon'          => 'Landmark',
+                'is_active'     => true,
+                'sort_order'    => 4,
+            ],
+        ];
+
+        // Hanya tambahkan kategori yang belum ada; jangan menimpa
+        // perubahan yang dilakukan admin (deskripsi, status aktif, dll.).
+        foreach ($categories as $cat) {
+            if (! DB::table('facility_categories')->where('category_name', $cat['category_name'])->exists()) {
+                DB::table('facility_categories')->insert($cat);
+            }
+        }
 
         $this->seed('accessibility_types', 'type_name', [
             ['type_name' => 'Ramp / Jalur Kursi Roda'],
@@ -56,7 +91,9 @@ class MasterDataSeeder extends Seeder
     private function seed(string $table, string $key, array $rows): void
     {
         foreach ($rows as $row) {
-            DB::table($table)->updateOrInsert([$key => $row[$key]], $row);
+            if (! DB::table($table)->where($key, $row[$key])->exists()) {
+                DB::table($table)->insert($row);
+            }
         }
     }
 }
