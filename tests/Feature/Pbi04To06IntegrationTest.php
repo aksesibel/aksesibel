@@ -178,5 +178,16 @@ class Pbi04To06IntegrationTest extends TestCase
             ->assertSessionHasErrors('inspection_date');
 
         $this->assertDatabaseCount('accessibility_inspections', 1);
+
+        // Pemeriksaan bertanggal lama masuk riwayat tanpa menimpa kondisi terkini.
+        $this->actingAs($manager)
+            ->post(route('facility-accessibilities.inspections.store', $accessibility), [
+                'inspection_date' => '2026-11-01',
+                'condition_result' => 'major_damage',
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseCount('accessibility_inspections', 2);
+        $this->assertSame('good', $accessibility->fresh()->condition_status);
     }
 }

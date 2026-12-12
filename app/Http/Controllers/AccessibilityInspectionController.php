@@ -36,9 +36,15 @@ class AccessibilityInspectionController extends Controller
                 'information_source' => $validated['information_source'] ?? null,
             ]);
 
-            // Memperbarui kondisi terkini sarana
+            // Kondisi terkini mengikuti pemeriksaan dengan tanggal paling baru,
+            // sehingga input susulan bertanggal lama tidak menimpanya.
+            $latest = $facilityAccessibility->inspections()
+                ->orderByDesc('inspection_date')
+                ->orderByDesc('inspection_id')
+                ->first();
+
             $facilityAccessibility->update([
-                'condition_status' => $validated['condition_result'],
+                'condition_status' => $latest->condition_result,
             ]);
         });
 
