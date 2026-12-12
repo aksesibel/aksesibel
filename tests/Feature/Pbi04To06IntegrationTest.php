@@ -131,6 +131,8 @@ class Pbi04To06IntegrationTest extends TestCase
     public function test_pbi_06_facility_manager_can_record_inspection_and_view_history(): void
     {
         $managerRole = Role::create(['role_name' => Role::FACILITY_MANAGER]);
+        // Pengguna lain dibuat lebih dulu agar id pengelola bukan id pertama.
+        User::factory()->create(['role_id' => $managerRole->getKey()]);
         $manager = User::factory()->create([
             'role_id' => $managerRole->getKey(),
             'account_status' => 'active',
@@ -167,5 +169,14 @@ class Pbi04To06IntegrationTest extends TestCase
             ->assertOk()
             ->assertSee('Pegangan tangan kokoh dan pintu cukup lebar')
             ->assertSee('Pemeriksaan Lapangan');
+
+        $this->actingAs($manager)
+            ->post(route('facility-accessibilities.inspections.store', $accessibility), [
+                'inspection_date' => now()->addDay()->toDateString(),
+                'condition_result' => 'good',
+            ])
+            ->assertSessionHasErrors('inspection_date');
+
+        $this->assertDatabaseCount('accessibility_inspections', 1);
     }
 }
