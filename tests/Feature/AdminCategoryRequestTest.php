@@ -1,0 +1,64 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Role;
+use App\Models\User;
+use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Tests\Concerns\CreatesTestData;
+use Tests\TestCase;
+
+/** PBI-01: validasi form kategori pada panel Admin. */
+class AdminCategoryRequestTest extends TestCase
+{
+    use CreatesTestData, LazilyRefreshDatabase;
+
+    public function test_creating_a_category_rejects_a_taken_name_and_slug(): void
+    {
+        $this->actingAsAdmin();
+        $existing = $this->makeCategory();
+
+        $this->post(route('admin.categories.store'), $this->payload($existing->category_name, $existing->slug))
+            ->assertSessionHasErrors([
+                'category_name' => 'Nama kategori sudah digunakan.',
+                'slug' => 'Slug sudah digunakan oleh kategori lain.',
+            ]);
+
+        $this->post(route('admin.categories.store'), $this->payload('Pasar Uji', 'pasar-uji'))
+            ->assertRedirectToRoute('admin.categories.index');
+        $this->assertDatabaseHas('facility_categories', ['slug' => 'pasar-uji', 'is_active' => true, 'sort_order' => 0]);
+    }
+
+    public function test_updating_a_category_keeps_its_own_name_but_not_another_ones(): void
+    {
+        $this->actingAsAdmin();
+        $category = $this->makeCategory();
+        $other = $this->makeCategory();
+        $url = route('admin.categories.update', $category);
+
+        $this->put($url, $this->payload($category->category_name, $category->slug))
+            ->assertSessionHasNoErrors()
+            ->assertRedirectToRoute('admin.categories.index');
+
+        $this->put($url, $this->payload($other->category_name, $other->slug))
+            ->assertSessionHasErrors([
+                'category_name' => 'Nama kategori sudah digunakan.',
+                'slug' => 'Slug sudah digunakan oleh kategori lain.',
+            ]);
+    }
+
+    private function actingAsAdmin(): void
+    {
+        $role = Role::firstOrCreate(['role_name' => 'Admin']);
+
+        $this->actingAs(User::factory()->create(['role_id' => $role->getKey(), 'account_status' => 'active']));
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function payload(string $name, string $slug): array
+    {
+        return ['category_name' => $name, 'slug' => $slug, 'icon' => 'Bus'];
+    }
+}
