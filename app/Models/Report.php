@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -52,6 +53,17 @@ class Report extends Model
     public function followUpAssignments(): HasMany
     {
         return $this->hasMany(FollowUpAssignment::class, 'report_id', 'report_id');
+    }
+
+    public function scopeEligibleForFollowUpAssignment(Builder $query): Builder
+    {
+        return $query
+            ->whereRelation('status', 'status_name', 'Dalam Tindak Lanjut')
+            ->whereHas('verifications.histories', function (Builder $histories): void {
+                $histories
+                    ->whereRelation('previousStatus', 'status_name', 'Terverifikasi')
+                    ->whereRelation('newStatus', 'status_name', 'Dalam Tindak Lanjut');
+            });
     }
 
     protected function casts(): array
