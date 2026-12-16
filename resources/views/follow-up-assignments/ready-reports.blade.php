@@ -80,6 +80,7 @@
 <div class="grid items-start gap-5 xl:grid-cols-2">
     <section class="panel grid min-w-0 scroll-mt-5 gap-4" id="tugaskan-petugas" aria-labelledby="assign-heading">
         <h2 id="assign-heading">Tugaskan petugas</h2>
+        @error('report_id')<p class="text-sm text-red-700" role="alert">{{ $message }}</p>@enderror
         @if($assignmentReport)
             @php
                 $verification = $assignmentReport->verifications->first();
@@ -93,7 +94,6 @@
             <div class="grid gap-2 rounded-lg border border-slate-300 bg-slate-50 p-4">
                 <p class="text-sm font-semibold text-primary">{{ $assignmentReport->report_number }} · {{ $assignmentReport->facility?->name ?? '—' }}</p>
                 <p class="text-sm leading-6 text-slate-700">{{ $assignmentReport->report_title ?: $assignmentReport->description }}</p>
-                <p class="text-xs text-slate-600">Pelapor {{ $assignmentReport->user?->name ?? '—' }}</p>
                 <span class="badge w-fit {{ $resultStyle }}">{{ $result !== '' ? $result : 'Hasil verifikasi belum dicatat' }}</span>
                 @if($verification)
                     <p class="text-xs text-slate-600">Verifikator {{ $verification->verifier?->name ?? '—' }} · {{ $verification->verified_at?->copy()->timezone('Asia/Jakarta')->format('d M Y, H:i') ?? '—' }}@if($verification->verified_at) WIB @endif</p>
@@ -142,6 +142,7 @@
             <h2 id="review-heading">Konfirmasi penyelesaian</h2>
             @if($reviewAssignment)<span class="badge bg-amber-50 text-amber-900">Menunggu konfirmasi</span>@endif
         </div>
+        @error('assignment_status')<p class="text-sm text-red-700" role="alert">{{ $message }}</p>@enderror
         @if($reviewAssignment)
             @php
                 $progress = $reviewAssignment->progress->sortByDesc('recorded_at');
@@ -164,10 +165,37 @@
             @endif
             @if($lastUpdate?->action_description)<p class="whitespace-pre-line text-sm leading-6 text-slate-700">{{ $lastUpdate->action_description }}</p>@endif
             <a class="text-sm font-semibold text-primary hover:underline" href="{{ route('follow-up-assignments.show', $reviewAssignment) }}">Lihat riwayat tugas →</a>
-            @if($completedStatus)
-                <form action="{{ route('verifikasi.status.update', $reviewReport) }}" method="POST" class="grid gap-4">
+            @if($canRequestRework)
+                <form action="{{ route('follow-up-assignments.rework', $reviewAssignment) }}" method="POST" class="grid gap-4 rounded-lg border border-amber-200 bg-amber-50/50 p-4">
                     @csrf
-                    <input type="hidden" name="status_id" value="{{ $completedStatus }}">
+                    <h3 class="font-semibold text-primary">Minta pengerjaan ulang</h3>
+                    <p class="text-sm text-slate-700">Petugas akan menerima penugasan baru. Catatan ini menjelaskan bagian yang perlu diperbaiki.</p>
+                    <div>
+                        <label for="rework_assigned_to">Petugas penanganan *</label>
+                        <select class="field" id="rework_assigned_to" name="assigned_to" required @disabled($officers->isEmpty())>
+                            <option value="">{{ $officers->isEmpty() ? 'Belum ada petugas aktif' : 'Pilih petugas' }}</option>
+                            @foreach($officers as $officer)
+                                <option value="{{ $officer->getKey() }}" @selected((string) old('assigned_to') === (string) $officer->getKey())>{{ $officer->name }}</option>
+                            @endforeach
+                        </select>
+                        @error('assigned_to')<p class="mt-1 text-sm text-red-700" role="alert">{{ $message }}</p>@enderror
+                    </div>
+                    <div>
+                        <label for="rework_due_date">Target pengerjaan ulang</label>
+                        <input class="field" type="date" id="rework_due_date" name="due_date" min="{{ today()->toDateString() }}" value="{{ old('due_date') }}">
+                        @error('due_date')<p class="mt-1 text-sm text-red-700" role="alert">{{ $message }}</p>@enderror
+                    </div>
+                    <div>
+                        <label for="rework_assignment_notes">Catatan perbaikan *</label>
+                        <textarea class="field" id="rework_assignment_notes" name="assignment_notes" rows="3" maxlength="2000" required>{{ old('assignment_notes') }}</textarea>
+                        @error('assignment_notes')<p class="mt-1 text-sm text-red-700" role="alert">{{ $message }}</p>@enderror
+                    </div>
+                    <button class="button w-fit" type="submit" @disabled($officers->isEmpty())>Kirim permintaan pengerjaan ulang</button>
+                </form>
+            @endif
+            @if($canConfirmCompletion)
+                <form action="{{ route('follow-up-assignments.complete', $reviewReport) }}" method="POST" class="grid gap-4">
+                    @csrf
                     <label class="flex items-center gap-3 text-sm font-normal">
                         <input type="checkbox" required class="size-5 shrink-0 accent-blue-700">
                         Saya telah meninjau hasil penanganan.

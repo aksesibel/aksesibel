@@ -103,6 +103,28 @@
                             <p class="text-sm text-gray-400 italic">Tidak ada catatan penugasan khusus.</p>
                         @endif
                     </div>
+
+                    @if ($assignment->reworkOf || $assignment->reworkAssignments->isNotEmpty())
+                        <div class="mt-6 pt-5 border-t border-gray-100">
+                            <h3 class="text-xs font-medium text-gray-500 uppercase tracking-wider mb-2">Riwayat pengerjaan ulang</h3>
+                            @if ($assignment->reworkOf)
+                                <p class="text-sm text-gray-700">
+                                    Penugasan ini dibuat untuk pengerjaan ulang dari
+                                    <a class="font-semibold text-blue-700 underline" href="{{ route('follow-up-assignments.show', $assignment->reworkOf) }}">
+                                        penugasan #{{ $assignment->reworkOf->assignment_id }}
+                                    </a>.
+                                </p>
+                            @endif
+                            @foreach ($assignment->reworkAssignments as $reworkAssignment)
+                                <p class="text-sm text-gray-700">
+                                    Pengerjaan ulang:
+                                    <a class="font-semibold text-blue-700 underline" href="{{ route('follow-up-assignments.show', $reworkAssignment) }}">
+                                        penugasan #{{ $reworkAssignment->assignment_id }} ({{ $reworkAssignment->assignment_status }})
+                                    </a>
+                                </p>
+                            @endforeach
+                        </div>
+                    @endif
                 </div>
             </div>
 
