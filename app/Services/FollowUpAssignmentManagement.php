@@ -10,6 +10,7 @@ use App\Models\VerificationStatus;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 
 class FollowUpAssignmentManagement
 {
@@ -176,7 +177,9 @@ class FollowUpAssignmentManagement
                 'changed_at' => $changedAt,
             ]);
 
-            $currentReport->status()->associate($completedStatus)->save();
+            if (! $currentReport->changeStatus($completedStatus)) {
+                throw new RuntimeException('Gagal memperbarui status laporan menjadi Selesai.');
+            }
         }, attempts: 3);
     }
 

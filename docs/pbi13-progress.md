@@ -3,7 +3,7 @@
 **Penulis:** Muhammad Fachri Fathurrahman
 **Tanggal mulai:** 2026-10-31
 **Branch:** `fachri` → push ke `origin/fachri`
-**Status:** Tahap 3 selesai — antarmuka penugasan
+**Status:** Implementasi dan perbaikan PBI-13 sudah dipush ke `origin/fachri`; pembaruan PBI-14/15 masih lokal
 
 ---
 
@@ -30,12 +30,12 @@
 
 ### 2.1 Stack & Versi
 
-| Item             | Nilai                        |
-| ---------------- | ---------------------------- |
-| Laravel          | ^13.17 (composer.json)       |
-| PHP              | 8.2.4 (XAMPP)                |
-| Database         | MySQL via XAMPP (lokal)      |
-| Vendor dir       | **Belum ada** (perlu `composer install` sebelum tahap coding) |
+| Item | Nilai |
+| --- | --- |
+| Laravel runtime | 13.47.0 |
+| PHP CLI | 8.5.12 |
+| Database tes | SQLite `:memory:` dari konfigurasi PHPUnit |
+| Dependencies | `vendor/` dan `node_modules/` tersedia |
 
 ### 2.2 Tabel `follow_up_assignments` (migration 100016)
 
@@ -341,7 +341,7 @@ Perlu dibangun: saat penugasan dibuat, status laporan sebaiknya sudah "Dalam Tin
 | Pemeriksaan | Hasil |
 |-------------|-------|
 | Laravel Pint | ✅ Lulus |
-| PHPUnit fitur PBI-13 (assignment, progress, evidence) | ✅ 69 tes, 223 assertions |
+| PHPUnit `FollowUpAssignmentTest` (PBI-13) | ✅ 38 tes, 132 assertions |
 | Artisan `route:list --path=follow-up-assignments` | ✅ Rute konfirmasi dan pengerjaan ulang terdaftar |
 | Database tes | ✅ SQLite `:memory:` dari konfigurasi PHPUnit |
 | Fixture Dusk | ✅ PHP lint; tes browser tidak dijalankan |

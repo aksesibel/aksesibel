@@ -35,6 +35,13 @@ class Report extends Model
         return $this->belongsTo(VerificationStatus::class, 'status_id', 'status_id');
     }
 
+    public function changeStatus(VerificationStatus $status): bool
+    {
+        $this->status()->associate($status);
+
+        return $this->save();
+    }
+
     public function period(): BelongsTo
     {
         return $this->belongsTo(ReportingPeriod::class, 'period_id', 'period_id');
