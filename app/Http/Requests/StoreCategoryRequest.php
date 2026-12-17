@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use App\Models\FacilityCategory;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Unique;
 
 class StoreCategoryRequest extends FormRequest
 {
@@ -16,8 +17,8 @@ class StoreCategoryRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'category_name' => ['required', 'string', 'min:3', 'max:60', Rule::unique('facility_categories', 'category_name')],
-            'slug'          => ['required', 'string', 'min:3', 'max:80', 'regex:/^[a-z0-9-]+$/', Rule::unique('facility_categories', 'slug')],
+            'category_name' => ['required', 'string', 'min:3', 'max:60', $this->uniqueCategory('category_name')],
+            'slug'          => ['required', 'string', 'min:3', 'max:80', 'regex:/^[a-z0-9-]+$/', $this->uniqueCategory('slug')],
             'description'   => ['nullable', 'string', 'max:300'],
             'icon'          => ['required', 'string', Rule::in(array_keys(FacilityCategory::ALLOWED_ICONS))],
             'is_active'     => ['boolean'],
@@ -39,6 +40,11 @@ class StoreCategoryRequest extends FormRequest
             'icon.required'          => 'Ikon wajib dipilih.',
             'icon.in'                => 'Ikon yang dipilih tidak valid.',
         ];
+    }
+
+    protected function uniqueCategory(string $column): Unique
+    {
+        return Rule::unique('facility_categories', $column);
     }
 
     protected function prepareForValidation(): void

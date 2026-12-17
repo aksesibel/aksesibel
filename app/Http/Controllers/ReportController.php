@@ -6,20 +6,30 @@ use App\Models\Facility;
 use App\Models\FacilityAccessibility;
 use App\Models\IssueCategory;
 use App\Models\Report;
-use App\Models\ReportEvidence;
 use App\Models\ReportingPeriod;
 use App\Models\VerificationStatus;
+use App\Services\ReportSubmission;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class ReportController extends Controller
 {
+    private const REPORT_RULES = [
+        'facility_id' => ['required', 'exists:facilities,facility_id'],
+        'issue_category_id' => ['required', 'exists:issue_categories,issue_category_id'],
+        'report_title' => ['required', 'string', 'max:255'],
+        'description' => ['required', 'string', 'max:5000'],
+        'incident_date' => ['required', 'date', 'before_or_equal:today'],
+        'specific_location' => ['nullable', 'string', 'max:2000'],
+        'is_anonymous' => ['nullable', 'boolean'],
+        'evidences' => ['nullable', 'array', 'max:5'],
+        'evidences.*' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+        'facility_accessibility_id' => ['nullable', 'exists:facility_accessibilities,facility_accessibility_id'],
+    ];
+
     /**
      * Menampilkan daftar laporan milik pengguna yang login.
      */
@@ -114,180 +124,83 @@ class ReportController extends Controller
     /**
      * Menyimpan laporan dan bukti pendukung.
      */
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, ReportSubmission $submission): RedirectResponse
     {
         // Identitas pelapor tidak boleh berasal dari input form.
         if (! auth()->check()) {
-            return back()->withErrors([
+            return $this->backWithErrors([
                 'authentication' => 'Silakan login terlebih dahulu sebelum mengirim laporan.',
-            ])->withInput();
+            ]);
         }
 
         $reportCreatedAt = now();
         $activePeriod = ReportingPeriod::forReportDate($reportCreatedAt);
-
-        $status = VerificationStatus::where(
-            'status_name',
-            'Menunggu Verifikasi'
-        )->first();
+        $status = VerificationStatus::where('status_name', 'Menunggu Verifikasi')->first();
 
         if (! $status) {
-            return back()->withErrors([
-                'status' => 'Status awal laporan belum tersedia.',
-            ])->withInput();
+            return $this->backWithErrors(['status' => 'Status awal laporan belum tersedia.']);
         }
 
-        $validated = $request->validate([
-            'facility_id' => [
-                'required',
-                'exists:facilities,facility_id',
-            ],
-            'issue_category_id' => [
-                'required',
-                'exists:issue_categories,issue_category_id',
-            ],
-            'report_title' => [
-                'required',
-                'string',
-                'max:255',
-            ],
-            'description' => [
-                'required',
-                'string',
-                'max:5000',
-            ],
-            'incident_date' => [
-                'required',
-                'date',
-                'before_or_equal:today',
-            ],
-            'specific_location' => [
-                'nullable',
-                'string',
-                'max:2000',
-            ],
-            'is_anonymous' => [
-                'nullable',
-                'boolean',
-            ],
-            'evidences' => [
-                'nullable',
-                'array',
-                'max:5',
-            ],
-            'evidences.*' => [
-                'required',
-                'image',
-                'mimes:jpg,jpeg,png,webp',
-                'max:2048',
-            ],
-            'facility_accessibility_id' => [
-                'nullable',
-                'exists:facility_accessibilities,facility_accessibility_id',
-            ],
-        ]);
+        $validated = $request->validate(self::REPORT_RULES);
+        $unavailable = $this->unavailableChoice($validated);
 
-        if ($request->filled('facility_accessibility_id')) {
-            $accessibilityExists = FacilityAccessibility::where(
-                'facility_accessibility_id',
-                $request->facility_accessibility_id
-            )
-                ->where('facility_id', $request->facility_id)
-                ->exists();
-
-            if (! $accessibilityExists) {
-                return back()
-                    ->withErrors([
-                        'facility_accessibility_id' => 'Item aksesibilitas tidak sesuai dengan fasilitas yang dipilih.',
-                    ])
-                    ->withInput();
-            }
+        if ($unavailable) {
+            return $this->backWithErrors($unavailable);
         }
-
-        // Pastikan fasilitas dan kategori masih aktif.
-        $facility = Facility::where(
-            'facility_id',
-            $validated['facility_id']
-        )->where('facility_status', 'active')->first();
-
-        if (! $facility) {
-            return back()->withErrors([
-                'facility_id' => 'Fasilitas tidak tersedia atau sudah tidak aktif.',
-            ])->withInput();
-        }
-
-        $category = IssueCategory::where(
-            'issue_category_id',
-            $validated['issue_category_id']
-        )->where('is_active', true)->first();
-
-        if (! $category) {
-            return back()->withErrors([
-                'issue_category_id' => 'Kategori kendala tidak tersedia atau sudah tidak aktif.',
-            ])->withInput();
-        }
-
-        $storedFiles = [];
 
         try {
-            $report = DB::transaction(function () use (
-                $request,
-                $validated,
-                $activePeriod,
-                $status,
-                $reportCreatedAt,
-                &$storedFiles
-            ) {
-                $report = Report::create([
-                    'report_number' => 'LAP-'.$reportCreatedAt->format('Ymd').'-'.Str::upper(Str::random(8)),
-                    'report_title' => $validated['report_title'],
-                    'user_id' => auth()->id(),
-                    'facility_id' => $validated['facility_id'],
-                    'facility_accessibility_id' => $validated['facility_accessibility_id'] ?? null,
-                    'issue_category_id' => $validated['issue_category_id'],
-                    'status_id' => $status->status_id,
-                    'period_id' => $activePeriod->period_id,
-                    'created_at' => $reportCreatedAt,
-                    'description' => $validated['description'],
-                    'incident_date' => $validated['incident_date'],
-                    'specific_location' => $validated['specific_location'] ?? null,
-                    'is_anonymous' => $request->boolean('is_anonymous'),
-                ]);
-
-                foreach ($request->file('evidences', []) as $file) {
-                    $path = $file->store('report-evidences', 'public');
-
-                    if (! $path) {
-                        throw new \RuntimeException('Gagal menyimpan file bukti.');
-                    }
-
-                    $storedFiles[] = $path;
-
-                    ReportEvidence::create([
-                        'report_id' => $report->report_id,
-                        'file_path' => $path,
-                        'file_type' => $file->getMimeType(),
-                        'caption' => null,
-                    ]);
-                }
-
-                return $report;
-            });
+            $report = $submission->submit([
+                ...$validated,
+                'user_id' => auth()->id(),
+                'status_id' => $status->status_id,
+                'period_id' => $activePeriod->period_id,
+                'created_at' => $reportCreatedAt,
+                'is_anonymous' => $request->boolean('is_anonymous'),
+            ], $request->file('evidences', []));
         } catch (\Throwable $e) {
-            if (count($storedFiles)) {
-                Storage::disk('public')->delete($storedFiles);
-            }
-
             report($e);
 
-            return back()->withErrors([
-                'submission' => 'Laporan gagal disimpan. Silakan coba kembali.',
-            ])->withInput();
+            return $this->backWithErrors(['submission' => 'Laporan gagal disimpan. Silakan coba kembali.']);
         }
 
         return redirect()
             ->route('reports.show', $report->report_id)
             ->with('success', 'Laporan berhasil dikirim.');
+    }
+
+    /**
+     * Pastikan item, fasilitas, dan kategori yang dipilih masih bisa dilaporkan.
+     *
+     * @param  array<string, mixed>  $validated
+     * @return array<string, string> Kosong bila semua pilihan tersedia.
+     */
+    private function unavailableChoice(array $validated): array
+    {
+        $accessibilityId = $validated['facility_accessibility_id'] ?? null;
+
+        if ($accessibilityId && ! FacilityAccessibility::where('facility_accessibility_id', $accessibilityId)
+            ->where('facility_id', $validated['facility_id'])
+            ->exists()) {
+            return ['facility_accessibility_id' => 'Item aksesibilitas tidak sesuai dengan fasilitas yang dipilih.'];
+        }
+
+        if (! Facility::where('facility_id', $validated['facility_id'])->where('facility_status', 'active')->exists()) {
+            return ['facility_id' => 'Fasilitas tidak tersedia atau sudah tidak aktif.'];
+        }
+
+        if (! IssueCategory::where('issue_category_id', $validated['issue_category_id'])->where('is_active', true)->exists()) {
+            return ['issue_category_id' => 'Kategori kendala tidak tersedia atau sudah tidak aktif.'];
+        }
+
+        return [];
+    }
+
+    /**
+     * @param  array<string, string>  $errors
+     */
+    private function backWithErrors(array $errors): RedirectResponse
+    {
+        return back()->withErrors($errors)->withInput();
     }
 
     /**
