@@ -13,6 +13,8 @@ use Illuminate\View\View;
 
 class IssueCategoryController extends Controller
 {
+    private const CATEGORY_TITLE = 'Kategori Kendala';
+
     public function index(Request $request): View
     {
         $filters = $request->validate([
@@ -38,7 +40,7 @@ class IssueCategoryController extends Controller
                 'Kategori nonaktif' => (int) $statusCounts->get(0, 0),
             ],
             'categories' => $categories,
-            'title' => 'Kategori Kendala',
+            'title' => self::CATEGORY_TITLE,
             'routePrefix' => 'manage.issue-categories',
             'usageLabel' => 'laporan',
             'usageAttribute' => 'reports_count',
@@ -49,7 +51,7 @@ class IssueCategoryController extends Controller
     {
         return view('manage.categories.form', [
             'category' => new IssueCategory,
-            'title' => 'Kategori Kendala',
+            'title' => self::CATEGORY_TITLE,
             'routePrefix' => 'manage.issue-categories',
         ]);
     }
@@ -71,7 +73,7 @@ class IssueCategoryController extends Controller
 
         return view('manage.categories.show', [
             'category' => $issueCategory,
-            'title' => 'Kategori Kendala',
+            'title' => self::CATEGORY_TITLE,
             'routePrefix' => 'manage.issue-categories',
             'usageCount' => $issueCategory->reports_count,
             'usageLabel' => 'laporan',
@@ -82,7 +84,7 @@ class IssueCategoryController extends Controller
     {
         return view('manage.categories.form', [
             'category' => $issueCategory,
-            'title' => 'Kategori Kendala',
+            'title' => self::CATEGORY_TITLE,
             'routePrefix' => 'manage.issue-categories',
         ]);
     }
