@@ -242,7 +242,9 @@ class FollowUpAssignmentController extends Controller
             'reworkOf',
             'reworkAssignments',
             'progress' => function ($q) {
-                $q->with(['actor', 'evidences'])->orderByDesc('recorded_at');
+                $q->with(['actor.role', 'evidences'])
+                    ->orderByDesc('recorded_at')
+                    ->orderByDesc('progress_id');
             },
         ]);
 
