@@ -24,7 +24,7 @@
 
                 <div class="row">
                     <input type="text" name="q" id="q" class="control"
-                        placeholder="Cari nama fasilitas atau jenis aksesibilitas..." value="{{ request('q') }}">
+                        placeholder="Cari nama fasilitas atau jenis aksesibilitas..." value="{{ $q ?? '' }}">
 
                     <button type="submit" class="btn btn-primary">
                         Cari
@@ -77,15 +77,28 @@
                             </td>
 
                             <td>
-                                <a href="{{ route('facility-accessibilities.show', $accessibility->facility_accessibility_id) }}"
-                                    class="btn btn-sm">
-                                    Detail
-                                </a>
+                                <div class="table-actions">
+                                    <a href="{{ route('facility-accessibilities.show', $accessibility->facility_accessibility_id) }}"
+                                        class="btn btn-sm">
+                                        Detail
+                                    </a>
 
-                                <a href="{{ route('facility-accessibilities.edit', $accessibility->facility_accessibility_id) }}"
-                                    class="btn btn-sm">
-                                    Edit
-                                </a>
+                                    <a href="{{ route('facility-accessibilities.edit', $accessibility->facility_accessibility_id) }}"
+                                        class="btn btn-sm">
+                                        Edit
+                                    </a>
+
+                                    <form action="{{ route('facility-accessibilities.destroy', $accessibility->facility_accessibility_id) }}"
+                                        method="POST"
+                                        onsubmit="return confirm('Yakin ingin menghapus data aksesibilitas fasilitas ini?')">
+                                        @csrf
+                                        @method('DELETE')
+
+                                        <button type="submit" class="btn btn-danger btn-sm">
+                                            Hapus
+                                        </button>
+                                    </form>
+                                </div>
                             </td>
                         </tr>
                     @empty
