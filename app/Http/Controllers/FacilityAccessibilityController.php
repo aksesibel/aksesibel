@@ -15,20 +15,21 @@ class FacilityAccessibilityController extends Controller
     {
         $query = FacilityAccessibility::with([
             'facility',
-            'accessibilityType'
+            'accessibilityType',
         ]);
 
-        // Fitur pencarian
-        if ($request->filled('q')) {
-            $search = $request->q;
+        // Pastikan parameter pencarian bertipe string agar ?q[]=... tidak memicu 500.
+        $rawSearch = $request->query('q');
+        $q = is_string($rawSearch) ? trim($rawSearch) : '';
 
-            $query->where(function ($q) use ($search) {
-                $q->whereHas('facility', function ($facilityQuery) use ($search) {
-                    $facilityQuery->where('name', 'like', "%{$search}%");
+        if ($q !== '') {
+            $query->where(function ($subQuery) use ($q) {
+                $subQuery->whereHas('facility', function ($facilityQuery) use ($q) {
+                    $facilityQuery->where('name', 'like', "%{$q}%");
                 });
 
-                $q->orWhereHas('accessibilityType', function ($typeQuery) use ($search) {
-                    $typeQuery->where('type_name', 'like', "%{$search}%");
+                $subQuery->orWhereHas('accessibilityType', function ($typeQuery) use ($q) {
+                    $typeQuery->where('type_name', 'like', "%{$q}%");
                 });
             });
         }
@@ -40,7 +41,7 @@ class FacilityAccessibilityController extends Controller
 
         return view(
             'facility-accessibilities.index',
-            compact('facilityAccessibilities')
+            compact('facilityAccessibilities', 'q')
         );
     }
 
@@ -64,7 +65,6 @@ class FacilityAccessibilityController extends Controller
             ->route('facility-accessibilities.index')
             ->with('success', 'Data aksesibilitas fasilitas berhasil ditambahkan.');
     }
-
 
     public function show(FacilityAccessibility $facilityAccessibility)
     {
