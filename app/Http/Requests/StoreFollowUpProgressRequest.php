@@ -71,6 +71,11 @@ class StoreFollowUpProgressRequest extends FormRequest
                         'assignment_status',
                         'Penugasan ini telah dibatalkan dan tidak dapat menerima pembaruan progres.'
                     );
+                } elseif ($assignment->assignment_status === 'completed') {
+                    $validator->errors()->add(
+                        'assignment_status',
+                        'Penugasan ini sudah selesai. Hubungi Admin jika perlu pengerjaan ulang.'
+                    );
                 }
 
                 // 2. Laporan terkait harus berstatus "Dalam Tindak Lanjut" (telah diteruskan)

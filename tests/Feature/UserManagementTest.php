@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\UserManagement;
+use Database\Seeders\MasterDataSeeder;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Hash;
@@ -61,6 +62,53 @@ class UserManagementTest extends TestCase
         $this->assertNotSame('attacker-token', $user->remember_token);
     }
 
+    public function test_manager_can_create_a_follow_up_officer_account_from_the_seeded_role(): void
+    {
+        $this->seed(MasterDataSeeder::class);
+        $manager = $this->manager();
+        $role = Role::where('role_name', Role::FOLLOW_UP_OFFICER)->firstOrFail();
+        $payload = array_replace($this->validPayload($role), ['email' => 'petugas@example.com']);
+
+        $this->actingAs($manager)->get(route('manage.users.create'))
+            ->assertOk()
+            ->assertSee('Petugas Tindak Lanjut');
+
+        $response = $this->post(route('manage.users.store'), $payload);
+
+        $response->assertRedirect();
+        $response->assertSessionHasNoErrors();
+        $user = User::where('email', 'petugas@example.com')->firstOrFail();
+        $this->assertSame($role->getKey(), $user->role_id);
+        $this->assertSame('active', $user->account_status);
+        $this->assertTrue(Hash::check(self::PASSWORD, $user->password));
+
+        $this->actingAs($manager)->get(route('follow-up-assignments.create'))
+            ->assertOk()
+            ->assertViewHas('officers', fn ($officers): bool => $officers->contains('id', $user->getKey()));
+
+        $this->actingAs($user)->get(route('follow-up-assignments.index'))->assertOk();
+    }
+
+    public function test_manager_can_assign_an_existing_user_to_the_follow_up_officer_role(): void
+    {
+        $this->seed(MasterDataSeeder::class);
+        $manager = $this->manager();
+        $publicRole = Role::where('role_name', Role::PUBLIC)->firstOrFail();
+        $officerRole = Role::where('role_name', Role::FOLLOW_UP_OFFICER)->firstOrFail();
+        $user = User::factory()->create(['role_id' => $publicRole->getKey(), 'account_status' => 'active']);
+        $payload = array_replace($this->validPayload($officerRole), [
+            'email' => $user->email,
+            'password' => '',
+            'password_confirmation' => '',
+        ]);
+
+        $response = $this->actingAs($manager)->put(route('manage.users.update', $user), $payload);
+
+        $response->assertRedirect();
+        $response->assertSessionHasNoErrors();
+        $this->assertSame($officerRole->getKey(), $user->fresh()->role_id);
+    }
+
     /** @return array<string, array{array<string, mixed>, array<int, string>}> */
     public static function invalidPayloads(): array
     {
@@ -114,31 +162,30 @@ class UserManagementTest extends TestCase
     }
 
     /** @return array<string, array{string}> */
-    public static function nonProposalRoles(): array
+    public static function unmanagedRoles(): array
     {
         return [
             'verifikator' => ['Verifikator'],
-            'petugas tindak lanjut' => ['Petugas Tindak Lanjut'],
             'peran tidak dikenal' => ['Operator'],
             'kapitalisasi tidak sesuai' => ['pengelola fasilitas'],
         ];
     }
 
-    #[DataProvider('nonProposalRoles')]
-    public function test_manager_cannot_create_a_user_with_a_non_proposal_role(string $roleName): void
+    #[DataProvider('unmanagedRoles')]
+    public function test_manager_cannot_create_a_user_with_an_unmanaged_role(string $roleName): void
     {
         $manager = $this->manager();
         $role = Role::create(['role_name' => $roleName]);
 
         $this->actingAs($manager)->post(route('manage.users.store'), $this->validPayload($role))
-            ->assertSessionHasErrors(['role_id' => 'Pilih peran Masyarakat, Admin, atau Pengelola Fasilitas.']);
+            ->assertSessionHasErrors(['role_id' => 'Pilih peran Masyarakat, Admin, Pengelola Fasilitas, atau Petugas Tindak Lanjut.']);
 
         $this->assertDatabaseCount('users', 1);
         $this->assertModelExists($role);
     }
 
-    #[DataProvider('nonProposalRoles')]
-    public function test_manager_cannot_change_a_user_to_a_non_proposal_role(string $roleName): void
+    #[DataProvider('unmanagedRoles')]
+    public function test_manager_cannot_change_a_user_to_an_unmanaged_role(string $roleName): void
     {
         $manager = $this->manager();
         $publicRole = Role::create(['role_name' => 'Masyarakat']);
@@ -146,13 +193,13 @@ class UserManagementTest extends TestCase
         $role = Role::create(['role_name' => $roleName]);
 
         $this->actingAs($manager)->put(route('manage.users.update', $user), array_replace($this->validPayload($role), ['email' => $user->email]))
-            ->assertSessionHasErrors(['role_id' => 'Pilih peran Masyarakat, Admin, atau Pengelola Fasilitas.']);
+            ->assertSessionHasErrors(['role_id' => 'Pilih peran Masyarakat, Admin, Pengelola Fasilitas, atau Petugas Tindak Lanjut.']);
 
         $this->assertSame($publicRole->getKey(), $user->fresh()->role_id);
         $this->assertModelExists($role);
     }
 
-    public function test_user_forms_only_offer_the_three_proposal_roles_even_when_legacy_roles_exist(): void
+    public function test_user_forms_offer_manageable_roles_even_when_legacy_roles_exist(): void
     {
         $manager = $this->manager();
         Role::create(['role_name' => 'Admin']);
@@ -163,10 +210,10 @@ class UserManagementTest extends TestCase
         $user = User::factory()->create(['role_id' => $legacyRole->getKey(), 'account_status' => 'active']);
 
         $this->actingAs($manager)->get(route('manage.users.create'))->assertOk()
-            ->assertViewHas('roles', fn ($roles): bool => $roles->pluck('role_name')->all() === ['Admin', 'Masyarakat', 'Pengelola Fasilitas']);
+            ->assertViewHas('roles', fn ($roles): bool => $roles->pluck('role_name')->all() === ['Admin', 'Masyarakat', 'Pengelola Fasilitas', 'Petugas Tindak Lanjut']);
         $this->get(route('manage.users.edit', $user))->assertOk()
-            ->assertViewHas('roles', fn ($roles): bool => $roles->pluck('role_name')->all() === ['Admin', 'Masyarakat', 'Pengelola Fasilitas'])
-            ->assertSee('Peran saat ini: Verifikator. Pilih salah satu dari tiga peran sebelum menyimpan perubahan.');
+            ->assertViewHas('roles', fn ($roles): bool => $roles->pluck('role_name')->all() === ['Admin', 'Masyarakat', 'Pengelola Fasilitas', 'Petugas Tindak Lanjut'])
+            ->assertSee('Peran saat ini: Verifikator. Pilih salah satu peran yang tersedia sebelum menyimpan perubahan.');
     }
 
     public function test_legacy_users_can_be_found_deactivated_and_explicitly_mapped_to_a_proposal_role(): void
@@ -189,7 +236,7 @@ class UserManagementTest extends TestCase
         $this->assertModelExists($legacyRole);
     }
 
-    public function test_user_management_service_rejects_non_proposal_roles_without_request_validation(): void
+    public function test_user_management_service_rejects_unmanaged_roles_without_request_validation(): void
     {
         $manager = $this->manager();
         $legacyRole = Role::create(['role_name' => 'Verifikator']);
@@ -198,7 +245,7 @@ class UserManagementTest extends TestCase
             app(UserManagement::class)->create($manager, $this->validPayload($legacyRole));
             $this->fail('Service harus menolak pemberian peran lama.');
         } catch (ValidationException $exception) {
-            $this->assertSame(['role_id' => ['Pilih peran Masyarakat, Admin, atau Pengelola Fasilitas.']], $exception->errors());
+            $this->assertSame(['role_id' => ['Pilih peran Masyarakat, Admin, Pengelola Fasilitas, atau Petugas Tindak Lanjut.']], $exception->errors());
         }
 
         $this->assertDatabaseCount('users', 1);

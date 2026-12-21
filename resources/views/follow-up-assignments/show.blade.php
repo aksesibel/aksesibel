@@ -103,6 +103,28 @@
                             <p class="text-sm text-gray-400 italic">Tidak ada catatan penugasan khusus.</p>
                         @endif
                     </div>
+
+                    @if ($assignment->reworkOf || $assignment->reworkAssignments->isNotEmpty())
+                        <div class="mt-6 pt-5 border-t border-gray-100">
+                            <h3 class="text-xs font-medium text-gray-500 uppercase tracking-wider mb-2">Riwayat pengerjaan ulang</h3>
+                            @if ($assignment->reworkOf)
+                                <p class="text-sm text-gray-700">
+                                    Penugasan ini dibuat untuk pengerjaan ulang dari
+                                    <a class="font-semibold text-blue-700 underline" href="{{ route('follow-up-assignments.show', $assignment->reworkOf) }}">
+                                        penugasan #{{ $assignment->reworkOf->assignment_id }}
+                                    </a>.
+                                </p>
+                            @endif
+                            @foreach ($assignment->reworkAssignments as $reworkAssignment)
+                                <p class="text-sm text-gray-700">
+                                    Pengerjaan ulang:
+                                    <a class="font-semibold text-blue-700 underline" href="{{ route('follow-up-assignments.show', $reworkAssignment) }}">
+                                        penugasan #{{ $reworkAssignment->assignment_id }} ({{ $reworkAssignment->assignment_status }})
+                                    </a>
+                                </p>
+                            @endforeach
+                        </div>
+                    @endif
                 </div>
             </div>
 
@@ -237,9 +259,13 @@
                 $userRole = Auth::user()?->role?->role_name;
                 $isManager = in_array($userRole, ['Admin', 'Pengelola Fasilitas'], true);
                 $isAssignedOfficer = (int) Auth::id() === (int) $assignment->assigned_to && $userRole === 'Petugas Tindak Lanjut';
-                $isAssignmentActive = ! in_array(strtolower((string) $assignment->assignment_status), ['cancelled', 'dibatalkan'], true);
+                $assignmentStatus = strtolower(trim((string) $assignment->assignment_status));
+                $isAssignmentCancelled = in_array($assignmentStatus, ['cancelled', 'dibatalkan'], true);
+                $isAssignmentOpen = in_array($assignmentStatus, ['assigned', 'in_progress'], true);
                 $isReportForwarded = $assignment->report?->status?->status_name === 'Dalam Tindak Lanjut';
-                $canAddProgress = ($isManager || $isAssignedOfficer) && Auth::user()?->account_status === 'active' && $isAssignmentActive && $isReportForwarded;
+                $canWriteFollowUp = ($isManager || $isAssignedOfficer) && Auth::user()?->account_status === 'active';
+                $canAddProgress = $canWriteFollowUp && $isAssignmentOpen && $isReportForwarded;
+                $canUploadEvidence = $canWriteFollowUp && ! $isAssignmentCancelled && $isReportForwarded;
             @endphp
 
             @if ($canAddProgress)
@@ -310,7 +336,7 @@
             @endif
 
             {{-- KARTU 5: Unggah Bukti Foto Progres (PBI-15) --}}
-            @if ($canAddProgress)
+            @if ($canUploadEvidence)
                 <div class="bg-white shadow-sm rounded-lg border border-gray-200 overflow-hidden">
                     <div class="px-6 py-4 border-b border-gray-100 bg-gray-50/50">
                         <h2 class="text-base font-semibold text-gray-900">Unggah Foto Bukti Progres</h2>
