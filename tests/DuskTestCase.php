@@ -9,6 +9,8 @@ use App\Models\Report;
 use App\Models\ReportingPeriod;
 use App\Models\Role;
 use App\Models\User;
+use App\Models\Verification;
+use App\Models\VerificationHistory;
 use App\Models\VerificationStatus;
 use Database\Seeders\DatabaseSeeder;
 use Facebook\WebDriver\Chrome\ChromeOptions;
@@ -101,7 +103,7 @@ abstract class DuskTestCase extends BaseTestCase
             ['start_date' => now()->startOfMonth()->toDateString(), 'end_date' => now()->endOfMonth()->toDateString()],
         );
 
-        return Report::create([
+        $report = Report::create([
             'report_number' => 'UJI-'.fake()->unique()->numerify('######'),
             'user_id' => ($owner ?? $this->citizen)->getKey(),
             'facility_id' => $this->facility()->getKey(),
@@ -112,6 +114,27 @@ abstract class DuskTestCase extends BaseTestCase
             'report_title' => $title,
             'description' => 'Laporan untuk uji otomatis.',
         ]);
+
+        if ($status === 'Dalam Tindak Lanjut') {
+            $verification = Verification::create([
+                'report_id' => $report->getKey(),
+                'verifier_id' => $this->admin->getKey(),
+                'verification_result' => $status,
+                'notes' => 'Laporan diverifikasi dan diteruskan ke tindak lanjut.',
+                'verified_at' => now(),
+            ]);
+
+            VerificationHistory::create([
+                'verification_id' => $verification->getKey(),
+                'actor_id' => $this->admin->getKey(),
+                'previous_status_id' => $this->statusId('Terverifikasi'),
+                'new_status_id' => $this->statusId('Dalam Tindak Lanjut'),
+                'notes' => 'Laporan diverifikasi dan diteruskan ke tindak lanjut.',
+                'changed_at' => now(),
+            ]);
+        }
+
+        return $report;
     }
 
     /** File gambar kecil untuk uji unggah. */

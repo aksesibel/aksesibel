@@ -53,6 +53,16 @@ class FollowUpAssignment extends Model
         return $this->belongsTo(User::class, 'assigned_by', 'id');
     }
 
+    public function reworkOf(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'rework_of_assignment_id', 'assignment_id');
+    }
+
+    public function reworkAssignments(): HasMany
+    {
+        return $this->hasMany(self::class, 'rework_of_assignment_id', 'assignment_id');
+    }
+
     public function progress(): HasMany
     {
         return $this->hasMany(FollowUpProgress::class, 'assignment_id', 'assignment_id');

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Facility;
 use App\Models\FacilityCategory;
 use App\Models\FollowUpAssignment;
+use App\Models\FollowUpProgress;
 use App\Models\IssueCategory;
 use App\Models\Report;
 use App\Models\ReportingPeriod;
@@ -161,6 +162,34 @@ class FollowUpProgressTest extends TestCase
             ->assertRedirect(route('follow-up-assignments.show', $this->assignment->assignment_id));
 
         $this->assertEquals('completed', $this->assignment->fresh()->assignment_status);
+    }
+
+    public function test_completed_assignment_cannot_receive_new_progress_but_can_receive_evidence(): void
+    {
+        FollowUpProgress::create([
+            'assignment_id' => $this->assignment->getKey(),
+            'actor_id' => $this->assignedOfficer->getKey(),
+            'progress_status' => 'Selesai',
+            'action_description' => 'Pekerjaan sudah dinyatakan selesai.',
+            'recorded_at' => now(),
+        ]);
+        $this->assignment->update(['assignment_status' => 'completed']);
+
+        $this->actingAs($this->assignedOfficer)
+            ->post(route('follow-up-assignments.progress.store', $this->assignment->getKey()), [
+                'progress_status' => 'Sedang Dikerjakan',
+                'action_description' => 'Mencoba mengubah pekerjaan yang sudah selesai.',
+            ])
+            ->assertSessionHasErrors([
+                'assignment_status' => 'Penugasan ini sudah selesai. Hubungi Admin jika perlu pengerjaan ulang.',
+            ]);
+
+        $this->assertDatabaseCount('follow_up_progress', 1);
+
+        $this->get(route('follow-up-assignments.show', $this->assignment->getKey()))
+            ->assertOk()
+            ->assertDontSee('Simpan Catatan Progres')
+            ->assertSee('Unggah Foto Bukti Progres');
     }
 
     public function test_progress_validation_requires_status_and_description(): void
