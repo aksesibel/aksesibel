@@ -4,8 +4,6 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class AccessibilityInspection extends Model
 {
@@ -15,14 +13,20 @@ class AccessibilityInspection extends Model
 
     public $timestamps = false;
 
-    protected $guarded = [];
+    /** @var list<string> */
+    protected $fillable = [
+        'facility_accessibility_id',
+        'inspector_id',
+        'inspection_date',
+        'condition_result',
+        'notes',
+        'information_source',
+    ];
 
-    protected function casts(): array
-    {
-        return [
-            'inspection_date' => 'date',
-        ];
-    }
+    /** @var array<string, string> */
+    protected $casts = [
+        'inspection_date' => 'date',
+    ];
 
     public function facilityAccessibility(): BelongsTo
     {
