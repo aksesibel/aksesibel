@@ -82,4 +82,47 @@ class FollowUpAssignment extends Model
 
         return $entries;
     }
+
+    public static function statusLabel(?string $status): string
+    {
+        return match (strtoupper(trim((string) $status))) {
+            'ASSIGNED' => 'Ditugaskan',
+            'IN_PROGRESS' => 'Dalam penanganan',
+            'COMPLETED' => 'Selesai',
+            'REWORK' => 'Perlu pengerjaan ulang',
+            default => (string) $status,
+        };
+    }
+
+    public function isCancelled(): bool
+    {
+        return in_array(strtolower(trim((string) $this->assignment_status)), ['cancelled', 'dibatalkan'], true);
+    }
+
+    public function isCompleted(): bool
+    {
+        return $this->assignment_status === 'completed';
+    }
+
+    public function isOpen(): bool
+    {
+        return in_array($this->assignment_status, ['assigned', 'in_progress'], true);
+    }
+
+    public function canBeAccessedBy(?User $user): bool
+    {
+        if (! $user || $user->account_status !== 'active') {
+            return false;
+        }
+
+        $user->loadMissing('role');
+        $roleName = $user->role?->role_name;
+
+        if (in_array($roleName, [Role::ADMIN, Role::FACILITY_MANAGER], true)) {
+            return true;
+        }
+
+        return $roleName === Role::FOLLOW_UP_OFFICER
+            && (int) $this->assigned_to === (int) $user->getKey();
+    }
 }

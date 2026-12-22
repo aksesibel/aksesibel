@@ -14,27 +14,10 @@ class StoreFollowUpEvidenceRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        $user = $this->user();
-        if (! $user || $user->account_status !== 'active') {
-            return false;
-        }
-
-        $user->loadMissing('role');
-
         /** @var FollowUpAssignment|null $assignment */
         $assignment = $this->route('follow_up_assignment');
-        if (! $assignment) {
-            return false;
-        }
 
-        $roleName = $user->role?->role_name;
-
-        if (in_array($roleName, ['Admin', 'Pengelola Fasilitas'], true)) {
-            return true;
-        }
-
-        return $roleName === 'Petugas Tindak Lanjut'
-            && (int) $assignment->assigned_to === (int) $user->id;
+        return $assignment?->canBeAccessedBy($this->user()) ?? false;
     }
 
     /**
@@ -75,7 +58,7 @@ class StoreFollowUpEvidenceRequest extends FormRequest
                     );
                 }
 
-                if (in_array(strtolower((string) $assignment->assignment_status), ['cancelled', 'dibatalkan'], true)) {
+                if ($assignment->isCancelled()) {
                     $validator->errors()->add(
                         'assignment_status',
                         'Penugasan ini telah dibatalkan dan tidak dapat menerima bukti.'

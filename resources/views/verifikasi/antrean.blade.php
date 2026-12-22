@@ -17,8 +17,8 @@
     <x-workspace-metric label="Ditolak bulan ini" :value="$statistik['ditolak']" description="Alasan tersedia di riwayat" icon="close" />
 </div>
 
-<div class="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(14rem,1fr)_minmax(0,2.55fr)]">
-    <section class="grid min-w-0 gap-3" aria-label="Daftar antrean">
+<div class="grid grid-cols-1 min-w-0 items-start gap-5 lg:grid-cols-[minmax(14rem,1fr)_minmax(0,2.55fr)]">
+    <section class="grid grid-cols-1 min-w-0 gap-3" aria-label="Daftar antrean">
         <form action="{{ route('verifikasi.antrean') }}" method="GET" class="grid gap-1.5">
             <label for="search-report">Cari nomor atau fasilitas</label>
             <div class="relative">
@@ -26,18 +26,18 @@
                 <button type="submit" class="icon-button absolute inset-y-0 right-1" aria-label="Cari laporan"><x-icon name="search" :size="17" /></button>
             </div>
         </form>
-        <nav class="flex gap-2" aria-label="Tahap verifikasi">
+        <nav class="flex flex-wrap gap-2" aria-label="Tahap verifikasi">
             <a class="module-tab is-active" aria-current="page" href="{{ route('verifikasi.antrean') }}">Masuk ({{ $laporan->total() }})</a>
             <a class="module-tab" href="{{ route('verifikasi.riwayat') }}">Riwayat</a>
         </nav>
         @forelse($laporan as $item)
             <a href="{{ route('verifikasi.antrean', [...request()->except('laporan'), 'laporan' => $item->getKey()]) }}#rincian-laporan" @class([
-                'grid gap-2 rounded-xl border p-4 shadow-xs hover:border-blue-500',
+                'grid min-w-0 gap-2 rounded-xl border p-4 shadow-xs hover:border-blue-500',
                 'border-blue-600 bg-blue-50' => $selected?->is($item),
                 'border-slate-300 bg-white' => ! $selected?->is($item),
             ]) @if($selected?->is($item)) aria-current="true" @endif>
                 <span class="text-xs font-bold text-primary">{{ $item->report_number }}</span>
-                <h2 class="line-clamp-2 text-base font-bold">{{ $item->report_title ?: $item->description }}</h2>
+                <h2 class="line-clamp-2 break-words text-base font-bold">{{ $item->report_title ?: $item->description }}</h2>
                 <span class="text-sm text-slate-600">{{ $item->facility?->name ?? 'Fasilitas tidak tersedia' }}</span>
                 <span class="badge w-fit bg-blue-50 text-primary">Laporan masuk</span>
                 <span class="text-xs text-slate-600">{{ $item->created_at?->translatedFormat('j M Y, H.i') }}</span>
@@ -55,12 +55,12 @@
     </section>
 
     @if($selected)
-        <div id="rincian-laporan" class="grid min-w-0 scroll-mt-6 gap-5" x-data="verificationReview(@js('aksesibel:verifikasi:'.auth()->id().':'.$selected->getKey()), @js((string) old('status_id', '')), @js((string) $decisions->get('Ditolak', '')), @js((string) old('notes', '')))">
-            <section class="panel grid gap-4" aria-labelledby="incoming-report-heading">
+        <div id="rincian-laporan" class="grid grid-cols-1 min-w-0 scroll-mt-6 gap-5" x-data="verificationReview(@js('aksesibel:verifikasi:'.auth()->id().':'.$selected->getKey()), @js((string) old('status_id', '')), @js((string) $decisions->get('Ditolak', '')), @js((string) old('notes', '')))">
+            <section class="panel grid grid-cols-1 gap-4" aria-labelledby="incoming-report-heading">
                 <div class="flex flex-wrap items-start justify-between gap-3">
                     <div class="min-w-0">
                         <p class="text-sm font-semibold text-primary">{{ $selected->report_number }}</p>
-                        <h2 id="incoming-report-heading" class="mt-1 !text-xl">{{ $selected->report_title ?: $selected->description }}</h2>
+                        <h2 id="incoming-report-heading" class="mt-1 break-words !text-xl">{{ $selected->report_title ?: $selected->description }}</h2>
                     </div>
                     <span class="badge bg-blue-50 text-primary">Laporan masuk</span>
                 </div>
@@ -68,20 +68,20 @@
                     <p>Pelapor {{ $selected->user?->name ?? 'Tidak tersedia' }}</p>
                     <p>Masuk {{ $selected->created_at?->translatedFormat('j M Y, H.i') }}</p>
                 </div>
-                <div>
-                    <p class="font-semibold">{{ $selected->facility?->name }}@if($selected->specific_location) · {{ $selected->specific_location }}@endif</p>
+                <div class="min-w-0">
+                    <p class="font-semibold break-words">{{ $selected->facility?->name }}@if($selected->specific_location) · {{ $selected->specific_location }}@endif</p>
                     @if($selected->facilityAccessibility?->accessibilityType)
                         <p class="mt-1 text-sm text-slate-600">{{ $selected->facilityAccessibility->accessibilityType->type_name }}</p>
                     @endif
-                    <p class="mt-2 whitespace-pre-line text-sm leading-6 text-slate-600">{{ $selected->description }}</p>
+                    <p class="mt-2 whitespace-pre-line break-words text-sm leading-6 text-slate-600">{{ $selected->description }}</p>
                 </div>
-                <div>
+                <div class="min-w-0">
                     <h3 class="mb-3 font-bold">Bukti yang dilampirkan</h3>
-                    <div class="grid gap-3">
+                    <div class="grid grid-cols-1 min-w-0 gap-3">
                         @forelse($selected->evidences as $evidence)
-                            <figure class="grid gap-2">
+                            <figure class="grid grid-cols-1 min-w-0 gap-2">
                                 <img src="{{ asset('storage/'.$evidence->file_path) }}" alt="Foto bukti {{ $loop->iteration }} untuk {{ $selected->report_number }}" class="aspect-[3.2] w-full rounded-lg object-cover" loading="lazy">
-                                <figcaption class="flex flex-wrap items-center justify-between gap-2">
+                                <figcaption class="flex min-w-0 flex-wrap items-center justify-between gap-2">
                                     <span class="min-w-0 break-all text-xs text-slate-600">{{ basename($evidence->file_path) }}@if($evidence->uploaded_at) · {{ $evidence->uploaded_at->translatedFormat('j M Y') }}@endif</span>
                                     <a class="button-secondary !min-h-9" href="{{ asset('storage/'.$evidence->file_path) }}" target="_blank" rel="noopener">Perbesar foto <span class="sr-only">bukti {{ $loop->iteration }}</span></a>
                                 </figcaption>
