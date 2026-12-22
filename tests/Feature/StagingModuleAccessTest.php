@@ -140,6 +140,56 @@ class StagingModuleAccessTest extends TestCase
             ->assertViewHas('filters', ['search' => 'Ramp simulasi', 'status' => $pending->getKey()]);
     }
 
+    public function test_verification_search_ignores_array_input_and_accepts_normal_search(): void
+    {
+        $admin = $this->createUserForRole(Role::ADMIN);
+        $reporter = $this->createUserForRole(Role::PUBLIC);
+        $pending = VerificationStatus::create(['status_name' => 'Menunggu Verifikasi']);
+        $verified = VerificationStatus::create(['status_name' => 'Terverifikasi']);
+        $report = $this->createReport($reporter, $pending);
+
+        $this->actingAs($admin);
+
+        $this->get(route('verifikasi.antrean', ['search' => ['unexpected']]))->assertOk();
+        $this->get(route('verifikasi.antrean', ['search' => $report->report_number]))
+            ->assertOk()
+            ->assertSee($report->report_number);
+
+        $this->post(route('verifikasi.status.update', $report), [
+            'status_id' => $verified->getKey(),
+            'notes' => 'Bukti sesuai.',
+        ])->assertRedirect();
+
+        $this->get(route('verifikasi.riwayat', ['search' => ['unexpected']]))->assertOk();
+        $this->get(route('verifikasi.riwayat', ['search' => $report->report_number]))
+            ->assertOk()
+            ->assertSee($report->report_number);
+    }
+
+    public function test_verification_queue_search_finds_text_in_report_description(): void
+    {
+        $admin = $this->createUserForRole(Role::ADMIN);
+        $reporter = $this->createUserForRole(Role::PUBLIC);
+        $pending = VerificationStatus::create(['status_name' => 'Menunggu Verifikasi']);
+        $liftReport = $this->createReport($reporter, $pending);
+        $liftReport->update(['description' => 'Lift sisi barat perlu diperiksa.']);
+
+        $otherReport = $liftReport->replicate()->fill([
+            'report_number' => 'AKS-UJI-002',
+            'description' => 'Tangga rusak.',
+        ]);
+        $otherReport->save();
+
+        $this->actingAs($admin)
+            ->get(route('verifikasi.antrean', ['search' => 'lift']))
+            ->assertOk()
+            ->assertViewHas('laporan', function ($laporan) use ($liftReport): bool {
+                return $laporan->count() === 1
+                    && $laporan->getCollection()->first()->is($liftReport);
+            })
+            ->assertSee('Lift sisi barat perlu diperiksa.');
+    }
+
     private function createReport(User $reporter, VerificationStatus $pending): Report
     {
         $category = FacilityCategory::create(['category_name' => 'Taman', 'slug' => 'taman']);
