@@ -36,11 +36,14 @@ class VerificationController extends Controller
         }
 
         // Pencarian laporan
-        if ($request->filled('search')) {
-            $search = $request->search;
+        $search = $request->query('search');
+        if (is_string($search) && trim($search) !== '') {
+            $search = trim($search);
 
             $query->where(function ($q) use ($search) {
                 $q->where('report_number', 'like', "%{$search}%")
+                    ->orWhere('report_title', 'like', "%{$search}%")
+                    ->orWhere('description', 'like', "%{$search}%")
                     ->orWhereHas('facility', function ($facility) use ($search) {
                         $facility->where('name', 'like', "%{$search}%");
                     })
@@ -101,8 +104,9 @@ class VerificationController extends Controller
         });
 
         // Pencarian
-        if ($request->filled('search')) {
-            $search = $request->search;
+        $search = $request->query('search');
+        if (is_string($search) && trim($search) !== '') {
+            $search = trim($search);
 
             $query->where(function ($q) use ($search) {
                 $q->whereHas('verification.report', function ($report) use ($search) {
