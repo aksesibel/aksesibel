@@ -4,7 +4,7 @@ namespace App\Http\Requests;
 
 use App\Models\Report;
 use App\Models\Role;
-use App\Models\User;
+use App\Services\FollowUpAssignmentManagement;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
@@ -41,9 +41,9 @@ class StoreFollowUpAssignmentRequest extends FormRequest
     public function after(): array
     {
         return [
-            function (Validator $validator) {
+            function (Validator $validator): void {
                 $this->validateReportEligibility($validator);
-                $this->validateAssigneeRole($validator);
+                FollowUpAssignmentManagement::validateActiveOfficer($validator, $this->input('assigned_to'));
             },
         ];
     }
@@ -61,35 +61,6 @@ class StoreFollowUpAssignmentRequest extends FormRequest
             $validator->errors()->add(
                 'report_id',
                 'Laporan harus berstatus Dalam Tindak Lanjut dan memiliki riwayat penerusan dari status Terverifikasi.'
-            );
-        }
-    }
-
-    /**
-     * Petugas yang ditunjuk harus memiliki role "Petugas Tindak Lanjut" dan akun aktif.
-     */
-    private function validateAssigneeRole(Validator $validator): void
-    {
-        if ($validator->errors()->has('assigned_to')) {
-            return;
-        }
-
-        $assignee = User::with('role')->find($this->input('assigned_to'));
-        if (! $assignee) {
-            return;
-        }
-
-        if ($assignee->role?->role_name !== Role::FOLLOW_UP_OFFICER) {
-            $validator->errors()->add(
-                'assigned_to',
-                'Pengguna yang ditunjuk bukan Petugas Tindak Lanjut.'
-            );
-        }
-
-        if ($assignee->account_status !== 'active') {
-            $validator->errors()->add(
-                'assigned_to',
-                'Akun petugas yang ditunjuk tidak aktif.'
             );
         }
     }

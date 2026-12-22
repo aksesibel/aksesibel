@@ -30,8 +30,8 @@
                 </p>
             </div>
             <div class="mt-4 sm:mt-0 flex items-center space-x-3">
-                <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-900 uppercase tracking-wide">
-                    Status: {{ $assignment->assignment_status }}
+                <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-900 tracking-wide">
+                    Status: {{ \App\Models\FollowUpAssignment::statusLabel($assignment->assignment_status) }}
                 </span>
                 <a href="{{ route('follow-up-assignments.index') }}"
                    class="inline-flex items-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500">
@@ -119,7 +119,7 @@
                                 <p class="text-sm text-gray-700">
                                     Pengerjaan ulang:
                                     <a class="font-semibold text-blue-700 underline" href="{{ route('follow-up-assignments.show', $reworkAssignment) }}">
-                                        penugasan #{{ $reworkAssignment->assignment_id }} ({{ $reworkAssignment->assignment_status }})
+                                        penugasan #{{ $reworkAssignment->assignment_id }} ({{ \App\Models\FollowUpAssignment::statusLabel($reworkAssignment->assignment_status) }})
                                     </a>
                                 </p>
                             @endforeach

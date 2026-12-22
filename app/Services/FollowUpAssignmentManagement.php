@@ -10,6 +10,7 @@ use App\Models\VerificationStatus;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Illuminate\Validation\Validator;
 use RuntimeException;
 
 class FollowUpAssignmentManagement
@@ -217,6 +218,26 @@ class FollowUpAssignmentManagement
             throw ValidationException::withMessages([
                 'assigned_to' => 'Petugas harus memiliki akun aktif dan peran Petugas Tindak Lanjut.',
             ]);
+        }
+    }
+
+    public static function validateActiveOfficer(Validator $validator, mixed $officerId): void
+    {
+        if ($validator->errors()->has('assigned_to')) {
+            return;
+        }
+
+        $officer = User::with('role')->find($officerId);
+        if (! $officer) {
+            return;
+        }
+
+        if ($officer->role?->role_name !== Role::FOLLOW_UP_OFFICER) {
+            $validator->errors()->add('assigned_to', 'Pengguna yang ditunjuk bukan Petugas Tindak Lanjut.');
+        }
+
+        if ($officer->account_status !== 'active') {
+            $validator->errors()->add('assigned_to', 'Akun petugas yang ditunjuk tidak aktif.');
         }
     }
 }

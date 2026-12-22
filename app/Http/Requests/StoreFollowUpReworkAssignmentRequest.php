@@ -3,7 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\Role;
-use App\Models\User;
+use App\Services\FollowUpAssignmentManagement;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
@@ -37,22 +37,7 @@ class StoreFollowUpReworkAssignmentRequest extends FormRequest
     {
         return [
             function (Validator $validator): void {
-                if ($validator->errors()->has('assigned_to')) {
-                    return;
-                }
-
-                $officer = User::with('role')->find($this->input('assigned_to'));
-                if (! $officer) {
-                    return;
-                }
-
-                if ($officer->role?->role_name !== Role::FOLLOW_UP_OFFICER) {
-                    $validator->errors()->add('assigned_to', 'Pengguna yang ditunjuk bukan Petugas Tindak Lanjut.');
-                }
-
-                if ($officer->account_status !== 'active') {
-                    $validator->errors()->add('assigned_to', 'Akun petugas yang ditunjuk tidak aktif.');
-                }
+                FollowUpAssignmentManagement::validateActiveOfficer($validator, $this->input('assigned_to'));
             },
         ];
     }

@@ -6,7 +6,6 @@ use App\Http\Requests\StoreFollowUpProgressRequest;
 use App\Models\FollowUpAssignment;
 use App\Models\FollowUpProgress;
 use App\Models\Report;
-use App\Models\Role;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\RedirectResponse;
@@ -36,11 +35,7 @@ class FollowUpProgressController extends Controller
                 ->lockForUpdate()
                 ->findOrFail($assignmentId);
 
-            $isSupervisor = in_array($actor->role?->role_name, [Role::ADMIN, Role::FACILITY_MANAGER], true);
-            $isAssignedOfficer = $actor->role?->role_name === Role::FOLLOW_UP_OFFICER
-                && (int) $assignment->assigned_to === (int) $actor->getKey();
-
-            if ($actor->account_status !== 'active' || (! $isSupervisor && ! $isAssignedOfficer)) {
+            if (! $assignment->canBeAccessedBy($actor)) {
                 throw new AuthorizationException('Akun atau kewenangan Anda sudah berubah.');
             }
 
@@ -50,13 +45,13 @@ class FollowUpProgressController extends Controller
                 ]);
             }
 
-            if (in_array(strtolower((string) $assignment->assignment_status), ['cancelled', 'dibatalkan'], true)) {
+            if ($assignment->isCancelled()) {
                 throw ValidationException::withMessages([
                     'assignment_status' => 'Penugasan ini telah dibatalkan dan tidak dapat menerima pembaruan progres.',
                 ]);
             }
 
-            if ($assignment->assignment_status === 'completed') {
+            if ($assignment->isCompleted()) {
                 throw ValidationException::withMessages([
                     'assignment_status' => 'Penugasan ini sudah selesai. Hubungi Admin jika perlu pengerjaan ulang.',
                 ]);
@@ -77,8 +72,7 @@ class FollowUpProgressController extends Controller
             ]);
 
             // Transisi status penugasan mengikuti progres yang baru dicatat.
-            $statusLower = strtolower(trim($validated['progress_status']));
-            if (in_array($statusLower, ['selesai', 'completed', 'tuntas'], true)) {
+            if (FollowUpProgress::isCompletedStatus($validated['progress_status'])) {
                 $assignment->update(['assignment_status' => 'completed']);
             } elseif ($assignment->assignment_status === 'assigned') {
                 $assignment->update(['assignment_status' => 'in_progress']);

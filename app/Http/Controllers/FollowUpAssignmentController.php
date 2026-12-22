@@ -26,16 +26,12 @@ class FollowUpAssignmentController extends Controller
      */
     public function index(Request $request): View
     {
-        $user = $request->user();
-        if ($user && $user->account_status !== 'active') {
-            abort(403, 'Akun Anda tidak aktif atau dinonaktifkan.');
-        }
-
+        $user = $this->ensureActiveUser($request);
         $roleName = $user->role?->role_name;
 
         $query = FollowUpAssignment::with(['report.facility', 'assignee', 'assigner']);
 
-        if ($roleName === 'Petugas Tindak Lanjut') {
+        if ($roleName === Role::FOLLOW_UP_OFFICER) {
             $query->where('assigned_to', $user->id);
         }
         $summary = (clone $query)->selectRaw('assignment_status, COUNT(*) AS total')
@@ -52,7 +48,7 @@ class FollowUpAssignmentController extends Controller
 
     public function readyReports(Request $request): View
     {
-        abort_unless($request->user()?->account_status === 'active', 403, 'Akun Anda tidak aktif atau dinonaktifkan.');
+        $this->ensureActiveUser($request);
 
         $filters = $request->validate([
             'stage' => ['nullable', 'in:all,unassigned,review'],
@@ -147,10 +143,7 @@ class FollowUpAssignmentController extends Controller
      */
     public function create(Request $request)
     {
-        $user = $request->user();
-        if ($user && $user->account_status !== 'active') {
-            abort(403, 'Akun Anda tidak aktif atau dinonaktifkan.');
-        }
+        $this->ensureActiveUser($request);
 
         $reports = Report::eligibleForFollowUpAssignment()
             ->whereDoesntHave('followUpAssignments', fn (Builder $assignments) => $assignments
@@ -215,20 +208,9 @@ class FollowUpAssignmentController extends Controller
      */
     public function show(Request $request, FollowUpAssignment $follow_up_assignment)
     {
-        $user = $request->user();
-        if ($user && $user->account_status !== 'active') {
-            abort(403, 'Akun Anda tidak aktif atau dinonaktifkan.');
-        }
+        $user = $this->ensureActiveUser($request);
 
-        $roleName = $user->role?->role_name;
-
-        // Petugas Tindak Lanjut hanya boleh lihat miliknya
-        if ($roleName === 'Petugas Tindak Lanjut' && (int) $follow_up_assignment->assigned_to !== (int) $user->id) {
-            abort(403, 'Anda tidak memiliki akses ke penugasan ini.');
-        }
-
-        // Masyarakat atau role lain yang tidak berwenang dilarang mengakses
-        if (! in_array($roleName, ['Admin', 'Pengelola Fasilitas', 'Petugas Tindak Lanjut'], true)) {
+        if (! $follow_up_assignment->canBeAccessedBy($user)) {
             abort(403, 'Anda tidak memiliki akses ke penugasan ini.');
         }
 
@@ -249,5 +231,15 @@ class FollowUpAssignmentController extends Controller
         ]);
 
         return view('follow-up-assignments.show', ['assignment' => $follow_up_assignment]);
+    }
+
+    private function ensureActiveUser(Request $request): User
+    {
+        $user = $request->user();
+        if (! $user || $user->account_status !== 'active') {
+            abort(403, 'Akun Anda tidak aktif atau dinonaktifkan.');
+        }
+
+        return $user;
     }
 }
