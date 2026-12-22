@@ -3,15 +3,6 @@
 @section('title', 'Detail Penugasan ' . ($assignment->report?->report_number ?? ''))
 
 @section('content')
-@php
-    $assignmentStatusLabel = static fn (?string $status): string => match (strtoupper(trim((string) $status))) {
-        'ASSIGNED' => 'Ditugaskan',
-        'IN_PROGRESS' => 'Dalam penanganan',
-        'COMPLETED' => 'Selesai',
-        'REWORK' => 'Perlu pengerjaan ulang',
-        default => (string) $status,
-    };
-@endphp
 <div class="max-w-5xl mx-auto space-y-6">
     <!-- Header & Breadcrumb -->
     <div>
@@ -40,7 +31,7 @@
             </div>
             <div class="mt-4 sm:mt-0 flex items-center space-x-3">
                 <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-900 tracking-wide">
-                    Status: {{ $assignmentStatusLabel($assignment->assignment_status) }}
+                    Status: {{ \App\Models\FollowUpAssignment::statusLabel($assignment->assignment_status) }}
                 </span>
                 <a href="{{ route('follow-up-assignments.index') }}"
                    class="inline-flex items-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500">
@@ -128,7 +119,7 @@
                                 <p class="text-sm text-gray-700">
                                     Pengerjaan ulang:
                                     <a class="font-semibold text-blue-700 underline" href="{{ route('follow-up-assignments.show', $reworkAssignment) }}">
-                                        penugasan #{{ $reworkAssignment->assignment_id }} ({{ $assignmentStatusLabel($reworkAssignment->assignment_status) }})
+                                        penugasan #{{ $reworkAssignment->assignment_id }} ({{ \App\Models\FollowUpAssignment::statusLabel($reworkAssignment->assignment_status) }})
                                     </a>
                                 </p>
                             @endforeach

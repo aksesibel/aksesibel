@@ -3,15 +3,6 @@
 @section('title', 'Daftar Penugasan Tindak Lanjut')
 
 @section('content')
-@php
-    $assignmentStatusLabel = static fn (?string $status): string => match (strtoupper(trim((string) $status))) {
-        'ASSIGNED' => 'Ditugaskan',
-        'IN_PROGRESS' => 'Dalam penanganan',
-        'COMPLETED' => 'Selesai',
-        'REWORK' => 'Perlu pengerjaan ulang',
-        default => (string) $status,
-    };
-@endphp
 <div class="space-y-6">
     <!-- Header Page -->
     <div class="sm:flex sm:items-center sm:justify-between">
@@ -128,7 +119,7 @@
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap text-sm">
                                 <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800">
-                                    {{ $assignmentStatusLabel($assignment->assignment_status) }}
+                                    {{ \App\Models\FollowUpAssignment::statusLabel($assignment->assignment_status) }}
                                 </span>
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
