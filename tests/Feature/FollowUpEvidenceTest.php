@@ -133,6 +133,24 @@ class FollowUpEvidenceTest extends TestCase
         Storage::disk('local')->assertExists($evidence->file_path);
     }
 
+    public function test_completed_assignment_can_receive_evidence_before_report_confirmation(): void
+    {
+        $data = $this->createAssignmentWithProgress();
+        $data['assignment']->update(['assignment_status' => 'completed']);
+
+        $response = $this->actingAs($data['user'])->post(
+            route('follow-up-assignments.evidence.store', $data['assignment']->assignment_id),
+            [
+                'progress_id' => $data['progress']->progress_id,
+                'photos' => [UploadedFile::fake()->create('foto-akhir.jpg', 512, 'image/jpeg')],
+            ]
+        );
+
+        $response->assertRedirect(route('follow-up-assignments.show', $data['assignment']->assignment_id));
+        $response->assertSessionHas('success');
+        $this->assertDatabaseCount('follow_up_evidences', 1);
+    }
+
     /** @test */
     public function test_admin_can_upload_evidence()
     {
@@ -224,6 +242,84 @@ class FollowUpEvidenceTest extends TestCase
         );
 
         $response->assertSessionHasErrors('photos.0');
+        $this->assertDatabaseCount('follow_up_evidences', 0);
+    }
+
+    public function test_file_with_unapproved_client_extension_is_rejected(): void
+    {
+        $data = $this->createAssignmentWithProgress();
+        $jpegContent = base64_decode('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=');
+
+        $spoofedPhoto = UploadedFile::fake()->createWithContent('foto.html', $jpegContent)->mimeType('image/jpeg');
+
+        $response = $this->actingAs($data['user'])->post(
+            route('follow-up-assignments.evidence.store', $data['assignment']->assignment_id),
+            [
+                'progress_id' => $data['progress']->progress_id,
+                'photos' => [$spoofedPhoto],
+            ]
+        );
+
+        $response->assertSessionHasErrors([
+            'photos.0' => 'Nama file harus menggunakan ekstensi JPG atau PNG.',
+        ]);
+        $this->assertDatabaseCount('follow_up_evidences', 0);
+    }
+
+    public function test_uploaded_file_uses_content_detected_extension(): void
+    {
+        $data = $this->createAssignmentWithProgress();
+        $jpegContent = base64_decode('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=');
+        $photoWithMismatchedExtension = UploadedFile::fake()
+            ->createWithContent('foto.png', $jpegContent)
+            ->mimeType('image/jpeg');
+
+        $response = $this->actingAs($data['user'])->post(
+            route('follow-up-assignments.evidence.store', $data['assignment']->assignment_id),
+            [
+                'progress_id' => $data['progress']->progress_id,
+                'photos' => [$photoWithMismatchedExtension],
+            ]
+        );
+
+        $response->assertRedirect(route('follow-up-assignments.show', $data['assignment']->assignment_id));
+        $evidence = FollowUpEvidence::firstOrFail();
+        $this->assertSame('jpg', pathinfo($evidence->file_path, PATHINFO_EXTENSION));
+        Storage::disk('local')->assertExists($evidence->file_path);
+    }
+
+    public function test_cancelled_assignment_cannot_receive_evidence(): void
+    {
+        $data = $this->createAssignmentWithProgress();
+        $data['assignment']->update(['assignment_status' => 'cancelled']);
+
+        $response = $this->actingAs($data['user'])->post(
+            route('follow-up-assignments.evidence.store', $data['assignment']->assignment_id),
+            [
+                'progress_id' => $data['progress']->progress_id,
+                'photos' => [UploadedFile::fake()->create('foto.jpg', 100, 'image/jpeg')],
+            ]
+        );
+
+        $response->assertSessionHasErrors('assignment_status');
+        $this->assertDatabaseCount('follow_up_evidences', 0);
+    }
+
+    public function test_report_outside_follow_up_cannot_receive_evidence(): void
+    {
+        $data = $this->createAssignmentWithProgress();
+        $completedStatus = VerificationStatus::firstOrCreate(['status_name' => 'Selesai']);
+        $data['report']->update(['status_id' => $completedStatus->getKey()]);
+
+        $response = $this->actingAs($data['user'])->post(
+            route('follow-up-assignments.evidence.store', $data['assignment']->assignment_id),
+            [
+                'progress_id' => $data['progress']->progress_id,
+                'photos' => [UploadedFile::fake()->create('foto.jpg', 100, 'image/jpeg')],
+            ]
+        );
+
+        $response->assertSessionHasErrors('report_status');
         $this->assertDatabaseCount('follow_up_evidences', 0);
     }
 

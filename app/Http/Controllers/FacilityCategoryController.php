@@ -2,82 +2,68 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Controllers\Concerns\DeletesReferencedResources;
-use App\Http\Controllers\Concerns\ManagesCategoryResources;
 use App\Http\Requests\FacilityCategoryRequest;
 use App\Models\FacilityCategory;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
-class FacilityCategoryController extends Controller
+class FacilityCategoryController extends BaseCategoryController
 {
-    use DeletesReferencedResources;
-    use ManagesCategoryResources;
+    protected function categoryMeta(): array
+    {
+        return [
+            'model' => FacilityCategory::class,
+            'primaryKey' => 'category_id',
+            'relation' => 'facilities',
+            'countAttribute' => 'facilities_count',
+            'title' => 'Kategori fasilitas',
+            'routePrefix' => 'manage.facility-categories',
+            'usageLabel' => 'fasilitas',
+            'entityLabel' => 'fasilitas',
+        ];
+    }
 
     public function index(Request $request): View
     {
-        return $this->categoryIndex(
-            $request,
-            FacilityCategory::class,
-            'facilities',
-            'category_id',
-            'Kategori Fasilitas',
-            'manage.facility-categories',
-            'fasilitas',
-            'facilities_count',
-        );
+        $filters = $this->validateCategoryFilters($request);
+
+        return view('manage.categories.index', [
+            'categories' => $this->paginatedCategories($filters),
+            'title' => 'Kategori Fasilitas',
+            'routePrefix' => 'manage.facility-categories',
+            'usageLabel' => 'fasilitas',
+            'usageAttribute' => 'facilities_count',
+        ]);
     }
 
     public function create(): View
     {
-        return $this->categoryForm(new FacilityCategory, 'Kategori Fasilitas', 'manage.facility-categories');
+        return $this->categoryFormView(new FacilityCategory);
     }
 
     public function store(FacilityCategoryRequest $request): RedirectResponse
     {
-        $category = $this->createCategory(FacilityCategory::class, $request->validated());
-
-        return to_route('manage.facility-categories.show', $category)->with('success', 'Kategori fasilitas berhasil ditambahkan.');
+        return $this->storeCategory($request->validated());
     }
 
     public function show(FacilityCategory $facilityCategory): View
     {
-        $facilityCategory->loadCount('facilities');
-
-        return view('manage.categories.show', [
-            'category' => $facilityCategory,
-            'title' => 'Kategori Fasilitas',
-            'routePrefix' => 'manage.facility-categories',
-            'usageCount' => $facilityCategory->facilities_count,
-            'usageLabel' => 'fasilitas',
-        ]);
+        return $this->showCategoryView($facilityCategory);
     }
 
     public function edit(FacilityCategory $facilityCategory): View
     {
-        return $this->categoryForm($facilityCategory, 'Kategori Fasilitas', 'manage.facility-categories');
+        return $this->categoryFormView($facilityCategory);
     }
 
     public function update(FacilityCategoryRequest $request, FacilityCategory $facilityCategory): RedirectResponse
     {
-        $this->updateCategory($facilityCategory, $request->validated());
-
-        return to_route('manage.facility-categories.show', $facilityCategory)->with('success', 'Kategori fasilitas berhasil diperbarui.');
+        return $this->updateCategory($facilityCategory, $request->validated());
     }
 
     public function destroy(FacilityCategory $facilityCategory): RedirectResponse
     {
-        $response = $this->deleteReferencedResource(
-            $facilityCategory,
-            fn () => $facilityCategory->facilities()->exists(),
-            'Kategori sedang digunakan fasilitas. Nonaktifkan kategori agar histori tetap tersedia.',
-        );
-
-        if ($response !== null) {
-            return $response;
-        }
-
-        return to_route('manage.facility-categories.index')->with('success', 'Kategori fasilitas berhasil dihapus.');
+        return $this->destroyCategory($facilityCategory);
     }
 }

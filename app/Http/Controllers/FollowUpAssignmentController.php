@@ -3,16 +3,17 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreFollowUpAssignmentRequest;
+use App\Http\Requests\StoreFollowUpCompletionRequest;
+use App\Http\Requests\StoreFollowUpReworkAssignmentRequest;
 use App\Models\FollowUpAssignment;
 use App\Models\Report;
 use App\Models\Role;
 use App\Models\User;
-use App\Models\VerificationStatus;
+use App\Services\FollowUpAssignmentManagement;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class FollowUpAssignmentController extends Controller
@@ -25,16 +26,12 @@ class FollowUpAssignmentController extends Controller
      */
     public function index(Request $request): View
     {
-        $user = $request->user();
-        if ($user && $user->account_status !== 'active') {
-            abort(403, 'Akun Anda tidak aktif atau dinonaktifkan.');
-        }
-
+        $user = $this->ensureActiveUser($request);
         $roleName = $user->role?->role_name;
 
         $query = FollowUpAssignment::with(['report.facility', 'assignee', 'assigner']);
 
-        if ($roleName === 'Petugas Tindak Lanjut') {
+        if ($roleName === Role::FOLLOW_UP_OFFICER) {
             $query->where('assigned_to', $user->id);
         }
         $summary = (clone $query)->selectRaw('assignment_status, COUNT(*) AS total')
@@ -51,7 +48,7 @@ class FollowUpAssignmentController extends Controller
 
     public function readyReports(Request $request): View
     {
-        abort_unless($request->user()?->account_status === 'active', 403, 'Akun Anda tidak aktif atau dinonaktifkan.');
+        $this->ensureActiveUser($request);
 
         $filters = $request->validate([
             'stage' => ['nullable', 'in:all,unassigned,review'],
@@ -62,7 +59,7 @@ class FollowUpAssignmentController extends Controller
         $search = trim($filters['search'] ?? '');
         $openStatuses = ['assigned', 'in_progress'];
 
-        $queue = Report::whereRelation('status', 'status_name', 'Dalam Tindak Lanjut');
+        $queue = Report::eligibleForFollowUpAssignment();
         $unassigned = (clone $queue)->whereDoesntHave(
             'followUpAssignments',
             fn (Builder $assignments) => $assignments->whereIn('assignment_status', [...$openStatuses, 'completed']),
@@ -82,7 +79,6 @@ class FollowUpAssignmentController extends Controller
         };
         $relations = [
             'facility',
-            'user',
             'followUpAssignments' => fn ($assignments) => $assignments
                 ->whereIn('assignment_status', [...$openStatuses, 'completed'])
                 ->with('assignee')->latest('assigned_at')->orderByDesc('assignment_id'),
@@ -115,6 +111,7 @@ class FollowUpAssignmentController extends Controller
         ]);
         $reviewAssignment = $reviewReport?->followUpAssignments->first();
         $reviewAssignment?->loadMissing('progress.evidences');
+        $canRequestRework = $request->user()->role?->role_name === Role::ADMIN;
 
         return view('follow-up-assignments.ready-reports', [
             'reports' => $reports,
@@ -127,12 +124,11 @@ class FollowUpAssignmentController extends Controller
                 'review' => $review->count(),
             ],
             'assignmentReport' => $assignmentReport,
-            'officers' => $assignmentReport ? $this->activeOfficers() : collect(),
+            'officers' => $assignmentReport || ($reviewAssignment && $canRequestRework) ? $this->activeOfficers() : collect(),
             'reviewReport' => $reviewReport,
             'reviewAssignment' => $reviewAssignment,
-            'completedStatus' => $reviewAssignment && $request->user()->role?->role_name === Role::ADMIN
-                ? VerificationStatus::where('status_name', 'Selesai')->value('status_id')
-                : null,
+            'canRequestRework' => $canRequestRework,
+            'canConfirmCompletion' => $reviewAssignment && $canRequestRework,
         ]);
     }
 
@@ -147,20 +143,14 @@ class FollowUpAssignmentController extends Controller
      */
     public function create(Request $request)
     {
-        $user = $request->user();
-        if ($user && $user->account_status !== 'active') {
-            abort(403, 'Akun Anda tidak aktif atau dinonaktifkan.');
-        }
+        $this->ensureActiveUser($request);
 
-        $statusDalamTindakLanjut = VerificationStatus::where('status_name', 'Dalam Tindak Lanjut')->first();
-
-        $reports = collect();
-        if ($statusDalamTindakLanjut) {
-            $reports = Report::where('status_id', $statusDalamTindakLanjut->status_id)
-                ->with(['facility', 'issueCategory', 'status'])
-                ->orderByDesc('report_id')
-                ->get();
-        }
+        $reports = Report::eligibleForFollowUpAssignment()
+            ->whereDoesntHave('followUpAssignments', fn (Builder $assignments) => $assignments
+                ->whereIn('assignment_status', ['assigned', 'in_progress', 'completed']))
+            ->with(['facility', 'issueCategory', 'status'])
+            ->orderByDesc('report_id')
+            ->get();
 
         $selectedReportId = $request->query('report_id');
         $selectedReport = null;
@@ -176,38 +166,41 @@ class FollowUpAssignmentController extends Controller
     /**
      * Simpan penugasan baru.
      */
-    public function store(StoreFollowUpAssignmentRequest $request)
+    public function store(StoreFollowUpAssignmentRequest $request, FollowUpAssignmentManagement $management): RedirectResponse
     {
-        $validated = $request->validated();
-
-        $assignment = DB::transaction(function () use ($validated, $request) {
-            // Kunci baris laporan agar dua permintaan bersamaan tidak sama-sama lolos.
-            Report::whereKey($validated['report_id'])->lockForUpdate()->firstOrFail();
-
-            $hasOpenAssignment = FollowUpAssignment::where('report_id', $validated['report_id'])
-                ->whereIn('assignment_status', ['assigned', 'in_progress'])
-                ->exists();
-
-            if ($hasOpenAssignment) {
-                throw ValidationException::withMessages([
-                    'report_id' => 'Laporan ini masih memiliki penugasan yang berjalan.',
-                ]);
-            }
-
-            return FollowUpAssignment::create([
-                'report_id' => $validated['report_id'],
-                'assigned_to' => $validated['assigned_to'],
-                'assigned_by' => $request->user()->id,
-                'assignment_status' => 'assigned',
-                'assigned_at' => now(),
-                'due_date' => $validated['due_date'] ?? null,
-                'assignment_notes' => $validated['assignment_notes'] ?? null,
-            ]);
-        });
+        $assignment = $management->create($request->user(), $request->validated());
 
         return redirect()
             ->route('follow-up-assignments.show', $assignment->assignment_id)
             ->with('success', 'Penugasan berhasil dibuat.');
+    }
+
+    public function rework(
+        StoreFollowUpReworkAssignmentRequest $request,
+        FollowUpAssignment $follow_up_assignment,
+        FollowUpAssignmentManagement $management,
+    ): RedirectResponse {
+        $assignment = $management->requestRework(
+            $request->user(),
+            $follow_up_assignment,
+            $request->validated(),
+        );
+
+        return redirect()
+            ->route('follow-up-assignments.show', $assignment->assignment_id)
+            ->with('success', 'Permintaan pengerjaan ulang berhasil dikirim kepada petugas.');
+    }
+
+    public function complete(
+        StoreFollowUpCompletionRequest $request,
+        Report $report,
+        FollowUpAssignmentManagement $management,
+    ): RedirectResponse {
+        $management->confirmCompletion($request->user(), $report, $request->validated());
+
+        return redirect()
+            ->route('follow-up-assignments.ready-reports', ['stage' => 'review'])
+            ->with('success', 'Penyelesaian tindak lanjut berhasil dikonfirmasi.');
     }
 
     /**
@@ -215,20 +208,9 @@ class FollowUpAssignmentController extends Controller
      */
     public function show(Request $request, FollowUpAssignment $follow_up_assignment)
     {
-        $user = $request->user();
-        if ($user && $user->account_status !== 'active') {
-            abort(403, 'Akun Anda tidak aktif atau dinonaktifkan.');
-        }
+        $user = $this->ensureActiveUser($request);
 
-        $roleName = $user->role?->role_name;
-
-        // Petugas Tindak Lanjut hanya boleh lihat miliknya
-        if ($roleName === 'Petugas Tindak Lanjut' && (int) $follow_up_assignment->assigned_to !== (int) $user->id) {
-            abort(403, 'Anda tidak memiliki akses ke penugasan ini.');
-        }
-
-        // Masyarakat atau role lain yang tidak berwenang dilarang mengakses
-        if (! in_array($roleName, ['Admin', 'Pengelola Fasilitas', 'Petugas Tindak Lanjut'], true)) {
+        if (! $follow_up_assignment->canBeAccessedBy($user)) {
             abort(403, 'Anda tidak memiliki akses ke penugasan ini.');
         }
 
@@ -239,11 +221,25 @@ class FollowUpAssignmentController extends Controller
             'report.verifications.verifier',
             'assignee',
             'assigner',
+            'reworkOf',
+            'reworkAssignments',
             'progress' => function ($q) {
-                $q->with(['actor', 'evidences'])->orderByDesc('recorded_at');
+                $q->with(['actor.role', 'evidences'])
+                    ->orderByDesc('recorded_at')
+                    ->orderByDesc('progress_id');
             },
         ]);
 
         return view('follow-up-assignments.show', ['assignment' => $follow_up_assignment]);
+    }
+
+    private function ensureActiveUser(Request $request): User
+    {
+        $user = $request->user();
+        if (! $user || $user->account_status !== 'active') {
+            abort(403, 'Akun Anda tidak aktif atau dinonaktifkan.');
+        }
+
+        return $user;
     }
 }

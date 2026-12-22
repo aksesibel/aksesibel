@@ -3,7 +3,7 @@
 **Penulis:** Muhammad Fachri Fathurrahman
 **Tanggal mulai:** 2026-10-31
 **Branch:** `fachri` → push ke `origin/fachri`
-**Status:** Tahap 3 selesai — antarmuka penugasan
+**Status:** Implementasi dan perbaikan PBI-13 sudah dipush ke `origin/fachri`; pembaruan PBI-14/15 masih lokal
 
 ---
 
@@ -30,12 +30,12 @@
 
 ### 2.1 Stack & Versi
 
-| Item             | Nilai                        |
-| ---------------- | ---------------------------- |
-| Laravel          | ^13.17 (composer.json)       |
-| PHP              | 8.2.4 (XAMPP)                |
-| Database         | MySQL via XAMPP (lokal)      |
-| Vendor dir       | **Belum ada** (perlu `composer install` sebelum tahap coding) |
+| Item | Nilai |
+| --- | --- |
+| Laravel runtime | 13.47.0 |
+| PHP CLI | 8.5.12 |
+| Database tes | SQLite `:memory:` dari konfigurasi PHPUnit |
+| Dependencies | `vendor/` dan `node_modules/` tersedia |
 
 ### 2.2 Tabel `follow_up_assignments` (migration 100016)
 
@@ -256,9 +256,13 @@ Perlu dibangun: saat penugasan dibuat, status laporan sebaiknya sudah "Dalam Tin
 | `resources/views/follow-up-assignments/create.blade.php` | **Tampilan 2:** Form penugasan (ringkasan laporan, dropdown petugas aktif, tenggat, catatan) |
 | `resources/views/follow-up-assignments/index.blade.php` | **Tampilan 3:** Daftar penugasan (nomor laporan, fasilitas, petugas, pemberi, tenggat, status, aksi) |
 | `resources/views/follow-up-assignments/show.blade.php` | **Tampilan 4:** Detail penugasan (ringkasan laporan, verifikasi terkait, catatan penugasan, navigasi) |
-| `app/Http/Controllers/FollowUpAssignmentController.php` | Tambah method `readyReports`, query param `report_id` pada `create`, eager loading verifikasi |
-| `routes/web.php` | Registrasi rute `follow-up-assignments.ready-reports` dengan middleware `role:Admin` |
-| `tests/Feature/FollowUpAssignmentTest.php` | Pengujian aksesibilitas rute view untuk Admin dan Petugas |
+| `app/Http/Controllers/FollowUpAssignmentController.php` | Antrean, penugasan, konfirmasi penyelesaian, dan permintaan pengerjaan ulang |
+| `app/Services/FollowUpAssignmentManagement.php` | Validasi ulang kewenangan, riwayat laporan, petugas aktif, dan status penugasan di dalam transaksi |
+| `database/migrations/2026_12_15_022307_add_rework_of_assignment_to_follow_up_assignments_table.php` | Tautan penugasan pengerjaan ulang ke penugasan yang ditinjau |
+| `app/Http/Requests/StoreFollowUpCompletionRequest.php` | Otorisasi dan validasi konfirmasi penyelesaian khusus Admin |
+| `app/Http/Requests/StoreFollowUpReworkAssignmentRequest.php` | Validasi aksi pengerjaan ulang khusus Admin |
+| `routes/web.php` | Rute koordinasi untuk Admin/Pengelola Fasilitas dan aksi pengerjaan ulang khusus Admin |
+| `tests/Feature/FollowUpAssignmentTest.php` | Pengujian privasi, kelayakan laporan, penugasan, konfirmasi, dan pengerjaan ulang |
 
 ### 10.2 Penerapan Ketentuan Desain & Bisnis
 
@@ -281,9 +285,10 @@ Perlu dibangun: saat penugasan dibuat, status laporan sebaiknya sudah "Dalam Tin
    - URL: `/follow-up-assignments`
    - Petugas Tindak Lanjut melihat daftar penugasan pribadinya.
    - Admin melihat seluruh penugasan dan memiliki tombol akses ke pembuatan penugasan baru.
-2. **Akses Laporan Siap Ditugaskan (Admin):**
+2. **Akses Antrean Tindak Lanjut (Admin/Pengelola Fasilitas):**
    - URL: `/follow-up-assignments/ready-reports`
    - Klik tombol **"Tugaskan Petugas"** pada baris laporan yang diinginkan.
+   - Admin juga dapat mengonfirmasi hasil atau meminta pengerjaan ulang dengan catatan.
 3. **Pengisian Form Penugasan:**
    - URL: `/follow-up-assignments/create?report_id={id}`
    - Form otomatis memuat kartu ringkasan laporan.
@@ -311,8 +316,8 @@ Perlu dibangun: saat penugasan dibuat, status laporan sebaiknya sudah "Dalam Tin
 
 | # | Keputusan | Alasan |
 |---|-----------|--------|
-| 1 | Admin bertindak sebagai Pengelola Fasilitas | Satu-satunya role otoritas yang tersedia di seeder |
-| 2 | Banyak penugasan per laporan diizinkan | Skema tidak membatasi (FK biasa, bukan unique) — sesuai kebutuhan petugas berbeda |
+| 1 | Admin dan Pengelola Fasilitas dapat membuat penugasan; Admin memutuskan hasil | Kedua role tersedia; konfirmasi selesai dan permintaan pengerjaan ulang hanya untuk Admin |
+| 2 | Penugasan ulang harus melalui keputusan Admin | Penugasan baru untuk pekerjaan ulang menyimpan tautan ke penugasan selesai sebelumnya; penugasan aktif atau yang menunggu konfirmasi tidak dapat dibuat ulang melalui form umum |
 | 3 | Status harus sudah "Dalam Tindak Lanjut" sebelum assign | PBI-13 tidak mengubah status laporan — prasyarat terpenuhi lebih dulu |
 | 4 | `assigned_by` diambil dari user login | Tidak bisa dimanipulasi dari input klien |
 | 5 | `assignment_status` default 'assigned' di server | Tidak terpapar ke input pengguna |
@@ -321,38 +326,35 @@ Perlu dibangun: saat penugasan dibuat, status laporan sebaiknya sudah "Dalam Tin
 
 - **Autentikasi:** middleware `auth` — redirect ke login jika belum login.
 - **Otorisasi akses:** middleware `role:Admin,Petugas Tindak Lanjut`.
-- **Otorisasi create:** hanya Admin (di `StoreFollowUpAssignmentRequest::authorize()`).
+- **Otorisasi create:** Admin dan Pengelola Fasilitas; keputusan hasil tetap khusus Admin.
 - **Otorisasi show:** Petugas hanya bisa lihat penugasan miliknya sendiri.
 - **Validasi report_id:** wajib, exists, status = "Dalam Tindak Lanjut".
 - **Validasi assigned_to:** wajib, exists, role = "Petugas Tindak Lanjut", akun aktif.
 - **Validasi due_date:** opsional, >= hari ini.
 - **Validasi assignment_notes:** opsional, maks 2000 karakter.
-- **Transaksi:** store dibungkus `DB::transaction()`.
+- **Validasi riwayat:** laporan harus berstatus "Dalam Tindak Lanjut" dan memiliki transisi riwayat "Terverifikasi" → "Dalam Tindak Lanjut".
+- **Keputusan hasil:** Admin dapat mengonfirmasi pekerjaan selesai atau mengirim permintaan pengerjaan ulang dengan catatan; permintaan membuat penugasan yang tertaut pada penugasan sebelumnya.
+- **Transaksi:** status laporan, kewenangan Admin/Pengelola, petugas aktif, dan penugasan yang sudah ada diperiksa kembali sambil mengunci baris terkait.
 
 ### 9.4 Hasil Pemeriksaan
 
 | Pemeriksaan | Hasil |
 |-------------|-------|
-| PHP lint semua file baru/diubah | ✅ Lulus (0 error) |
-| PHPUnit test | ⚠️ Tidak dapat dijalankan — PHP 8.2.4, PHPUnit butuh >= 8.3 |
-| Artisan (migrate, route:list) | ⚠️ Tidak dapat dijalankan — Symfony 8.1 butuh PHP >= 8.4 (property hooks) |
-| Test DB config | ✅ SQLite :memory: — aman, tidak sentuh MySQL |
+| Laravel Pint | ✅ Lulus |
+| PHPUnit `FollowUpAssignmentTest` (PBI-13) | ✅ 38 tes, 132 assertions |
+| Artisan `route:list --path=follow-up-assignments` | ✅ Rute konfirmasi dan pengerjaan ulang terdaftar |
+| Database tes | ✅ SQLite `:memory:` dari konfigurasi PHPUnit |
+| Fixture Dusk | ✅ PHP lint; tes browser tidak dijalankan |
 
 ### 9.5 Kendala
 
-1. **PHP 8.2.4 tidak kompatibel** dengan Laravel 13 / Symfony 8.1 / PHPUnit 12.
-   - `artisan` dan `phpunit` tidak bisa dijalankan.
-   - Migration dan tes belum terverifikasi secara runtime.
-   - **Solusi:** upgrade PHP ke >= 8.4 (XAMPP terbaru atau `php.new`).
-2. **Role "Pengelola Fasilitas"** belum ada di seeder — Admin digunakan sebagai pengganti.
-   Jika tim memutuskan role terpisah, perlu update seeder dan middleware.
+Kendala PHP 8.2 yang tercatat saat audit awal sudah tidak berlaku pada lingkungan saat ini. PHP 8.5.12 menjalankan Artisan dan tes fitur menggunakan SQLite `:memory:`; database lokal tidak disentuh. Tes browser Dusk tetap memerlukan database khusus dan tidak termasuk dalam verifikasi ini.
 
-### 9.6 Kebutuhan untuk Tahap 3 (View)
+### 9.6 Cakupan Tahap 3 (View)
 
-- Layout utama (master layout Blade).
-- Form buat penugasan: pilih laporan (dropdown terfilter), pilih petugas, catatan, tenggat.
-- Tabel daftar penugasan dengan pagination.
-- Halaman detail penugasan.
-- Flash message untuk success/error.
-- Aset CSS (Tailwind/Bootstrap — perlu keputusan tim).
+- Layout utama Blade dan komponen Tailwind.
+- Form penugasan dengan laporan yang sudah lolos verifikasi dan petugas aktif.
+- Tabel antrean dan daftar penugasan dengan pagination.
+- Halaman detail dengan riwayat pengerjaan ulang.
+- Pesan validasi dan notifikasi hasil aksi.
 

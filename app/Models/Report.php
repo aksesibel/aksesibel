@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -34,6 +35,13 @@ class Report extends Model
         return $this->belongsTo(VerificationStatus::class, 'status_id', 'status_id');
     }
 
+    public function changeStatus(VerificationStatus $status): bool
+    {
+        $this->status()->associate($status);
+
+        return $this->save();
+    }
+
     public function period(): BelongsTo
     {
         return $this->belongsTo(ReportingPeriod::class, 'period_id', 'period_id');
@@ -54,12 +62,15 @@ class Report extends Model
         return $this->hasMany(FollowUpAssignment::class, 'report_id', 'report_id');
     }
 
-    protected function casts(): array
+    public function scopeEligibleForFollowUpAssignment(Builder $query): Builder
     {
-        return [
-            'incident_date' => 'date',
-            'is_anonymous' => 'boolean',
-        ];
+        return $query
+            ->whereRelation('status', 'status_name', 'Dalam Tindak Lanjut')
+            ->whereHas('verifications.histories', function (Builder $histories): void {
+                $histories
+                    ->whereRelation('previousStatus', 'status_name', 'Terverifikasi')
+                    ->whereRelation('newStatus', 'status_name', 'Dalam Tindak Lanjut');
+            });
     }
 
     public function facilityAccessibility(): BelongsTo
@@ -69,5 +80,13 @@ class Report extends Model
             'facility_accessibility_id',
             'facility_accessibility_id'
         );
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'incident_date' => 'date',
+            'is_anonymous' => 'boolean',
+        ];
     }
 }

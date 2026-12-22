@@ -17,6 +17,7 @@ class MasterDataSeeder extends Seeder
             ['role_name' => 'Admin'],
             ['role_name' => 'Masyarakat'],
             ['role_name' => 'Pengelola Fasilitas'],
+            ['role_name' => 'Petugas Tindak Lanjut'],
         ]);
 
         $this->seed('verification_statuses', 'status_name', [

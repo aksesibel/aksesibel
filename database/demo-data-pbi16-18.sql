@@ -618,14 +618,16 @@ WHERE facilities.name IN ('Contoh PBI - Taman Menteng', 'Contoh PBI - Puskesmas 
   );
 
 -- PBI-07 sampai PBI-09: laporan masyarakat dan bukti laporan.
-INSERT INTO report_evidences (report_id, file_path, file_type, uploaded_at, caption)
-SELECT reports.report_id, CONCAT('demo/pbi/report-', reports.report_number, '.jpg'),
-       'image', reports.created_at, 'Bukti foto contoh untuk laporan.'
-FROM reports
-WHERE reports.report_number LIKE 'DEMO-PBI16-18-%'
-  AND NOT EXISTS (
-      SELECT 1 FROM report_evidences WHERE report_evidences.report_id = reports.report_id
-  );
+-- Dinonaktifkan karena file gambar demo belum tersedia di disk publik (mencegah 404).
+-- Path wajib jika ingin diaktifkan: storage/app/public/demo/pbi/report-<report_number>.jpg
+-- INSERT INTO report_evidences (report_id, file_path, file_type, uploaded_at, caption)
+-- SELECT reports.report_id, CONCAT('demo/pbi/report-', reports.report_number, '.jpg'),
+--        'image', reports.created_at, 'Bukti foto contoh untuk laporan.'
+-- FROM reports
+-- WHERE reports.report_number LIKE 'DEMO-PBI16-18-%'
+--   AND NOT EXISTS (
+--       SELECT 1 FROM report_evidences WHERE report_evidences.report_id = reports.report_id
+--   );
 
 -- PBI-10 sampai PBI-12: keputusan verifikasi dan riwayat status.
 INSERT INTO verifications (report_id, verifier_id, verification_result, notes, verified_at)
@@ -737,17 +739,19 @@ JOIN users AS officers ON officers.email = 'petugas@demo.test'
 SET progress.actor_id = officers.id
 WHERE reports.report_number IN ('DEMO-PBI16-18-004', 'DEMO-PBI16-18-005');
 
-INSERT INTO follow_up_evidences (progress_id, file_path, file_type, uploaded_at, description)
-SELECT progress.progress_id,
-       CONCAT('demo/pbi/follow-up-', reports.report_number, '.jpg'),
-       'image', progress.recorded_at, 'Bukti tindak lanjut contoh untuk demo.'
-FROM follow_up_progress AS progress
-JOIN follow_up_assignments AS assignments ON assignments.assignment_id = progress.assignment_id
-JOIN reports ON reports.report_id = assignments.report_id
-WHERE reports.report_number LIKE 'DEMO-PBI16-18-%'
-  AND NOT EXISTS (
-      SELECT 1 FROM follow_up_evidences WHERE follow_up_evidences.progress_id = progress.progress_id
-  );
+-- Dinonaktifkan karena file gambar demo belum tersedia di disk privat (mencegah 404 pada route evidence.show).
+-- Path wajib jika ingin diaktifkan: storage/app/private/demo/pbi/follow-up-<report_number>.jpg
+-- INSERT INTO follow_up_evidences (progress_id, file_path, file_type, uploaded_at, description)
+-- SELECT progress.progress_id,
+--        CONCAT('demo/pbi/follow-up-', reports.report_number, '.jpg'),
+--        'image', progress.recorded_at, 'Bukti tindak lanjut contoh untuk demo.'
+-- FROM follow_up_progress AS progress
+-- JOIN follow_up_assignments AS assignments ON assignments.assignment_id = progress.assignment_id
+-- JOIN reports ON reports.report_id = assignments.report_id
+-- WHERE reports.report_number LIKE 'DEMO-PBI16-18-%'
+--   AND NOT EXISTS (
+--       SELECT 1 FROM follow_up_evidences WHERE follow_up_evidences.progress_id = progress.progress_id
+--   );
 
 COMMIT;
 

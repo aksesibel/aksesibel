@@ -14,27 +14,10 @@ class StoreFollowUpEvidenceRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        $user = $this->user();
-        if (! $user || $user->account_status !== 'active') {
-            return false;
-        }
-
-        $user->loadMissing('role');
-
         /** @var FollowUpAssignment|null $assignment */
         $assignment = $this->route('follow_up_assignment');
-        if (! $assignment) {
-            return false;
-        }
 
-        $roleName = $user->role?->role_name;
-
-        if (in_array($roleName, ['Admin', 'Pengelola Fasilitas'], true)) {
-            return true;
-        }
-
-        return $roleName === 'Petugas Tindak Lanjut'
-            && (int) $assignment->assigned_to === (int) $user->id;
+        return $assignment?->canBeAccessedBy($this->user()) ?? false;
     }
 
     /**
@@ -45,7 +28,7 @@ class StoreFollowUpEvidenceRequest extends FormRequest
         return [
             'progress_id' => ['required', 'integer', 'exists:follow_up_progress,progress_id'],
             'photos' => ['required', 'array', 'min:1', 'max:5'],
-            'photos.*' => ['file', 'mimes:jpg,jpeg,png', 'max:5120'],
+            'photos.*' => ['file', 'mimes:jpg,jpeg,png', 'extensions:jpg,jpeg,png', 'max:5120'],
             'description' => ['nullable', 'string', 'max:500'],
         ];
     }
@@ -74,6 +57,20 @@ class StoreFollowUpEvidenceRequest extends FormRequest
                         'Entri progres yang dipilih tidak sesuai dengan penugasan ini.'
                     );
                 }
+
+                if ($assignment->isCancelled()) {
+                    $validator->errors()->add(
+                        'assignment_status',
+                        'Penugasan ini telah dibatalkan dan tidak dapat menerima bukti.'
+                    );
+                }
+
+                if ($assignment->report?->status?->status_name !== 'Dalam Tindak Lanjut') {
+                    $validator->errors()->add(
+                        'report_status',
+                        'Bukti hanya dapat diunggah selama laporan berstatus Dalam Tindak Lanjut.'
+                    );
+                }
             },
         ];
     }
@@ -90,6 +87,7 @@ class StoreFollowUpEvidenceRequest extends FormRequest
             'photos.min' => 'Pilih minimal satu foto.',
             'photos.max' => 'Maksimal 5 foto per pengiriman.',
             'photos.*.mimes' => 'Format foto harus JPG atau PNG.',
+            'photos.*.extensions' => 'Nama file harus menggunakan ekstensi JPG atau PNG.',
             'photos.*.max' => 'Ukuran setiap foto maksimal 5 MB.',
             'description.max' => 'Deskripsi maksimal 500 karakter.',
         ];

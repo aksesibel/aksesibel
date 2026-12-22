@@ -15,28 +15,10 @@ class StoreFollowUpProgressRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        $user = $this->user();
-        if (! $user || $user->account_status !== 'active') {
-            return false;
-        }
-
-        $user->loadMissing('role');
-
         /** @var FollowUpAssignment|null $assignment */
         $assignment = $this->route('follow_up_assignment');
-        if (! $assignment) {
-            return false;
-        }
 
-        $roleName = $user->role?->role_name;
-
-        // Admin dan Pengelola Fasilitas berhak mencatat supervisi/progres
-        if (in_array($roleName, ['Admin', 'Pengelola Fasilitas'], true)) {
-            return true;
-        }
-
-        // Petugas Lapangan hanya berhak menambah jika penugasan memang diamanahkan kepadanya
-        return $roleName === 'Petugas Tindak Lanjut' && (int) $assignment->assigned_to === (int) $user->id;
+        return $assignment?->canBeAccessedBy($this->user()) ?? false;
     }
 
     /**
@@ -65,11 +47,16 @@ class StoreFollowUpProgressRequest extends FormRequest
                     return;
                 }
 
-                // 1. Penugasan yang dibatalkan tidak boleh menerima pembaruan progres
-                if (in_array(strtolower((string) $assignment->assignment_status), ['cancelled', 'dibatalkan'], true)) {
+                // 1. Penugasan yang dibatalkan atau sudah selesai tidak boleh menerima pembaruan progres
+                if ($assignment->isCancelled()) {
                     $validator->errors()->add(
                         'assignment_status',
                         'Penugasan ini telah dibatalkan dan tidak dapat menerima pembaruan progres.'
+                    );
+                } elseif ($assignment->isCompleted()) {
+                    $validator->errors()->add(
+                        'assignment_status',
+                        'Penugasan ini sudah selesai. Hubungi Admin jika perlu pengerjaan ulang.'
                     );
                 }
 

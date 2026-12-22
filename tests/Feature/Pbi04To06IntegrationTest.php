@@ -190,4 +190,21 @@ class Pbi04To06IntegrationTest extends TestCase
         $this->assertDatabaseCount('accessibility_inspections', 2);
         $this->assertSame('good', $accessibility->fresh()->condition_status);
     }
+
+    public function test_search_query_ignores_non_string_array_input(): void
+    {
+        $managerRole = Role::create(['role_name' => Role::FACILITY_MANAGER]);
+        $manager = User::factory()->create([
+            'role_id' => $managerRole->getKey(),
+            'account_status' => 'active',
+        ]);
+
+        $this->actingAs($manager)
+            ->get(route('accessibility-types.index', ['q' => ['invalid']]))
+            ->assertOk();
+
+        $this->actingAs($manager)
+            ->get(route('facility-accessibilities.index', ['q' => ['invalid']]))
+            ->assertOk();
+    }
 }

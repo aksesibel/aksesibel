@@ -5,11 +5,17 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreFollowUpEvidenceRequest;
 use App\Models\FollowUpAssignment;
 use App\Models\FollowUpEvidence;
+use App\Models\FollowUpProgress;
+use App\Models\Report;
+use App\Models\User;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class FollowUpEvidenceController extends Controller
 {
@@ -22,82 +28,72 @@ class FollowUpEvidenceController extends Controller
         $progressId = (int) $validated['progress_id'];
         $description = $validated['description'] ?? null;
         $photos = $request->file('photos');
+        $assignmentId = (int) $follow_up_assignment->getKey();
+        $reportId = (int) $follow_up_assignment->report_id;
+        $actorId = (int) $request->user()->getKey();
         $storedPaths = [];
 
         try {
-            DB::transaction(function () use ($photos, $follow_up_assignment, $progressId, $description, &$storedPaths) {
-                foreach ($photos as $photo) {
-                    $extension = strtolower($photo->getClientOriginalExtension());
-                    $systemName = Str::uuid().'.'.$extension;
-                    $directory = "evidence/{$follow_up_assignment->assignment_id}/{$progressId}";
+            DB::transaction(function () use ($photos, $assignmentId, $reportId, $actorId, $progressId, $description, &$storedPaths): void {
+                $actor = User::with('role')
+                    ->lockForUpdate()
+                    ->findOrFail($actorId);
+                $report = Report::query()
+                    ->with('status')
+                    ->lockForUpdate()
+                    ->findOrFail($reportId);
+                $assignment = FollowUpAssignment::query()
+                    ->lockForUpdate()
+                    ->findOrFail($assignmentId);
 
-                    $path = $photo->storeAs($directory, $systemName, 'local');
+                if (! $assignment->canBeAccessedBy($actor)) {
+                    throw new AuthorizationException('Akun atau kewenangan Anda sudah berubah.');
+                }
 
-                    // Pastikan storeAs() berhasil sebelum membuat record database
-                    if ($path === false || ! $path) {
-                        throw new \RuntimeException("Gagal menyimpan file {$systemName} ke penyimpanan lokal.");
-                    }
-
-                    $storedPaths[] = $path;
-
-                    FollowUpEvidence::create([
-                        'progress_id' => $progressId,
-                        'file_path' => $path,
-                        'file_type' => $photo->getMimeType(),
-                        'uploaded_at' => now(),
-                        'description' => $description,
+                if ((int) $assignment->report_id !== (int) $report->getKey()) {
+                    throw ValidationException::withMessages([
+                        'assignment_status' => 'Penugasan ini tidak lagi terkait dengan laporan yang sah.',
                     ]);
                 }
+
+                if ($assignment->isCancelled()) {
+                    throw ValidationException::withMessages([
+                        'assignment_status' => 'Penugasan ini telah dibatalkan dan tidak dapat menerima bukti.',
+                    ]);
+                }
+
+                if ($report->status?->status_name !== 'Dalam Tindak Lanjut') {
+                    throw ValidationException::withMessages([
+                        'report_status' => 'Bukti hanya dapat diunggah selama laporan berstatus Dalam Tindak Lanjut.',
+                    ]);
+                }
+
+                $progressExists = FollowUpProgress::query()
+                    ->where('progress_id', $progressId)
+                    ->where('assignment_id', $assignmentId)
+                    ->lockForUpdate()
+                    ->exists();
+
+                if (! $progressExists) {
+                    throw ValidationException::withMessages([
+                        'progress_id' => 'Entri progres yang dipilih tidak sesuai dengan penugasan ini.',
+                    ]);
+                }
+
+                $this->storeUploadedPhotos($photos, $assignmentId, $progressId, $description, $storedPaths);
             });
+        } catch (AuthorizationException|ValidationException $exception) {
+            throw $exception;
         } catch (\Throwable $e) {
-            // 1. Catat log kegagalan awal terlebih dahulu sebelum proses pembersihan
             Log::error('Gagal mengunggah bukti tindak lanjut', [
-                'assignment_id' => $follow_up_assignment->assignment_id,
+                'assignment_id' => $assignmentId,
                 'progress_id' => $progressId,
                 'user_id' => $request->user()?->id,
                 'error_message' => $e->getMessage(),
                 'exception' => $e,
             ]);
 
-            // 2. Tangani pembersihan setiap file secara terpisah agar kegagalan satu file tidak menghentikan yang lain
-            $failedCleanupPaths = [];
-            $cleanedPaths = [];
-
-            foreach ($storedPaths as $path) {
-                if (! $path) {
-                    continue;
-                }
-
-                try {
-                    $disk = Storage::disk('local');
-                    if ($disk->exists($path)) {
-                        $deleted = $disk->delete($path);
-                        if ($deleted) {
-                            $cleanedPaths[] = $path;
-                        } else {
-                            $failedCleanupPaths[] = [
-                                'path' => $path,
-                                'reason' => 'Storage delete returned false',
-                            ];
-                        }
-                    }
-                } catch (\Throwable $cleanupException) {
-                    $failedCleanupPaths[] = [
-                        'path' => $path,
-                        'reason' => $cleanupException->getMessage(),
-                    ];
-                }
-            }
-
-            // 3. Catat path yang gagal dibersihkan untuk penelusuran developer
-            if (! empty($failedCleanupPaths)) {
-                Log::warning('Pembersihan file bukti tindak lanjut sebagian atau seluruhnya gagal', [
-                    'assignment_id' => $follow_up_assignment->assignment_id,
-                    'progress_id' => $progressId,
-                    'failed_cleanup_paths' => $failedCleanupPaths,
-                    'cleaned_paths' => $cleanedPaths,
-                ]);
-            }
+            $this->cleanupStoredFiles($storedPaths, $assignmentId, $progressId);
 
             return redirect()
                 ->back()
@@ -124,10 +120,6 @@ class FollowUpEvidenceController extends Controller
             abort(403, 'Akun Anda tidak aktif atau dinonaktifkan.');
         }
 
-        $user->loadMissing('role');
-        $roleName = $user->role?->role_name;
-
-        // Muat relasi untuk cek kewenangan
         $evidence->loadMissing('progress.assignment');
         $assignment = $evidence->progress?->assignment;
 
@@ -135,16 +127,8 @@ class FollowUpEvidenceController extends Controller
             abort(404);
         }
 
-        // Admin & Pengelola Fasilitas boleh lihat semua
-        if (! in_array($roleName, ['Admin', 'Pengelola Fasilitas'], true)) {
-            // Petugas hanya boleh lihat miliknya
-            if ($roleName === 'Petugas Tindak Lanjut') {
-                if ((int) $assignment->assigned_to !== (int) $user->id) {
-                    abort(403);
-                }
-            } else {
-                abort(403);
-            }
+        if (! $assignment->canBeAccessedBy($user)) {
+            abort(403);
         }
 
         $disk = Storage::disk('local');
@@ -153,5 +137,91 @@ class FollowUpEvidenceController extends Controller
         }
 
         return $disk->response($evidence->file_path);
+    }
+
+    /**
+     * @param  array<int, UploadedFile>  $photos
+     * @param  array<int, string>  $storedPaths
+     */
+    private function storeUploadedPhotos(
+        array $photos,
+        int $assignmentId,
+        int $progressId,
+        ?string $description,
+        array &$storedPaths,
+    ): void {
+        foreach ($photos as $photo) {
+            $extension = $photo->extension();
+            if (! $extension) {
+                throw new \RuntimeException('Ekstensi file tidak dapat ditentukan dari isi foto.');
+            }
+
+            $extension = strtolower($extension);
+            if (! in_array($extension, ['jpg', 'jpeg', 'png'], true)) {
+                throw new \RuntimeException('Ekstensi file yang terdeteksi tidak diizinkan.');
+            }
+
+            $systemName = Str::uuid().'.'.$extension;
+            $directory = "evidence/{$assignmentId}/{$progressId}";
+
+            $path = $photo->storeAs($directory, $systemName, 'local');
+
+            if ($path === false || ! $path) {
+                throw new \RuntimeException("Gagal menyimpan file {$systemName} ke penyimpanan lokal.");
+            }
+
+            $storedPaths[] = $path;
+
+            FollowUpEvidence::create([
+                'progress_id' => $progressId,
+                'file_path' => $path,
+                'file_type' => $photo->getMimeType(),
+                'uploaded_at' => now(),
+                'description' => $description,
+            ]);
+        }
+    }
+
+    /**
+     * @param  array<int, string>  $storedPaths
+     */
+    private function cleanupStoredFiles(array $storedPaths, int $assignmentId, int $progressId): void
+    {
+        $failedCleanupPaths = [];
+        $cleanedPaths = [];
+        $disk = Storage::disk('local');
+
+        foreach ($storedPaths as $path) {
+            if (! $path) {
+                continue;
+            }
+
+            try {
+                if ($disk->exists($path)) {
+                    if ($disk->delete($path)) {
+                        $cleanedPaths[] = $path;
+                    } else {
+                        $failedCleanupPaths[] = [
+                            'path' => $path,
+                            'reason' => 'Storage delete returned false',
+                        ];
+                    }
+                }
+            } catch (\Throwable $cleanupException) {
+                $failedCleanupPaths[] = [
+                    'path' => $path,
+                    'reason' => $cleanupException->getMessage(),
+                ];
+            }
+        }
+
+        if (! empty($failedCleanupPaths)) {
+            Log::warning('Pembersihan file bukti tindak lanjut sebagian atau seluruhnya gagal', [
+                'assignment_id' => $assignmentId,
+                'progress_id' => $progressId,
+                'failed_cleanup_paths' => $failedCleanupPaths,
+                'cleaned_paths' => $cleanedPaths,
+            ]);
+        }
     }
 }
