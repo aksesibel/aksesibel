@@ -5,7 +5,6 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Verification extends Model
 {
@@ -37,5 +36,23 @@ class Verification extends Model
     public function histories(): HasMany
     {
         return $this->hasMany(VerificationHistory::class, 'verification_id', 'verification_id');
+    }
+
+    /**
+     * Susun entri kronologi dari riwayat perubahan status verifikasi.
+     *
+     * @return array<int, array{label: string, date: mixed}>
+     */
+    public function timelineEntries(): array
+    {
+        $entries = [];
+
+        foreach ($this->histories as $entry) {
+            if ($entry->newStatus) {
+                $entries[] = ['label' => $entry->newStatus->status_name, 'date' => $entry->changed_at];
+            }
+        }
+
+        return $entries;
     }
 }

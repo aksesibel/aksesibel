@@ -8,6 +8,7 @@ use App\Models\IssueCategory;
 use App\Models\Report;
 use App\Models\ReportingPeriod;
 use App\Models\VerificationStatus;
+use App\Queries\UserReportQueries;
 use App\Services\ReportSubmission;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -30,6 +31,8 @@ class ReportController extends Controller
         'facility_accessibility_id' => ['nullable', 'exists:facility_accessibilities,facility_accessibility_id'],
     ];
 
+    public function __construct(private readonly UserReportQueries $reportQueries) {}
+
     /**
      * Menampilkan daftar laporan milik pengguna yang login.
      */
@@ -42,53 +45,25 @@ class ReportController extends Controller
         }
 
         $search = $request->query('search');
-        $search = is_string($search) ? trim($search) : '';
-        $statusId = filter_var($request->query('status_id'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: null;
-        $sort = $request->query('sort') === 'oldest' ? 'oldest' : 'latest';
-        $direction = $sort === 'oldest' ? 'asc' : 'desc';
-
-        $statuses = VerificationStatus::orderBy('status_name')->get();
-        $totalsByStatus = Report::where('user_id', auth()->id())
-            ->selectRaw('status_id, COUNT(*) AS total')
-            ->groupBy('status_id')
-            ->pluck('total', 'status_id');
-        $completed = $statuses->firstWhere('status_name', 'Selesai');
-        $closed = $statuses->whereIn('status_name', ['Selesai', 'Ditolak', 'Dibatalkan'])->modelKeys();
-        $summary = [
-            'total' => (int) $totalsByStatus->sum(),
-            'active' => (int) $totalsByStatus->except($closed)->sum(),
-            'completed' => (int) $totalsByStatus->get($completed?->getKey(), 0),
+        $filters = [
+            'search' => is_string($search) ? trim($search) : '',
+            'status_id' => filter_var($request->query('status_id'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: null,
+            'sort' => $request->query('sort') === 'oldest' ? 'oldest' : 'latest',
         ];
 
-        $reports = Report::with([
-            'facility',
-            'issueCategory',
-            'status',
-        ])
-            ->where('user_id', auth()->id())
-            ->when($search !== '', function ($query) use ($search) {
-                $query->where(function ($subQuery) use ($search) {
-                    $subQuery->where('report_number', 'like', "%{$search}%")
-                        ->orWhere('report_title', 'like', "%{$search}%")
-                        ->orWhereHas('facility', function ($facilityQuery) use ($search) {
-                            $facilityQuery->where('name', 'like', "%{$search}%");
-                        });
-                });
-            })
-            ->when($statusId, fn ($query) => $query->where('status_id', $statusId))
-            ->orderBy('created_at', $direction)
-            ->orderBy('report_id', $direction)
-            ->paginate(10)
-            ->appends(['search' => $search, 'status_id' => $statusId, 'sort' => $sort]);
+        $userId = (int) auth()->id();
+        $statuses = VerificationStatus::orderBy('status_name')->get();
+        $summary = $this->reportQueries->summary($userId, $statuses);
+        $reports = $this->reportQueries->paginateForUser($userId, $filters);
 
-        return view('reports.index', compact(
-            'reports',
-            'search',
-            'statuses',
-            'statusId',
-            'sort',
-            'summary',
-        ));
+        return view('reports.index', [
+            'reports' => $reports,
+            'search' => $filters['search'],
+            'statuses' => $statuses,
+            'statusId' => $filters['status_id'],
+            'sort' => $filters['sort'],
+            'summary' => $summary,
+        ]);
     }
 
     /**
@@ -100,7 +75,7 @@ class ReportController extends Controller
             ->orderBy('name')
             ->get();
 
-        $categories = IssueCategory::where('is_active', true)
+        $categories = IssueCategory::active()
             ->orderBy('category_name')
             ->get();
 
@@ -135,7 +110,7 @@ class ReportController extends Controller
 
         $reportCreatedAt = now();
         $activePeriod = ReportingPeriod::forReportDate($reportCreatedAt);
-        $status = VerificationStatus::where('status_name', 'Menunggu Verifikasi')->first();
+        $status = VerificationStatus::where('status_name', VerificationStatus::PENDING)->first();
 
         if (! $status) {
             return $this->backWithErrors(['status' => 'Status awal laporan belum tersedia.']);
@@ -224,21 +199,7 @@ class ReportController extends Controller
             'followUpAssignments.progress',
         ]);
 
-        $timeline = collect([['label' => 'Laporan masuk', 'date' => $report->created_at]]);
-        foreach ($report->verifications as $verification) {
-            foreach ($verification->histories as $entry) {
-                if ($entry->newStatus) {
-                    $timeline->push(['label' => $entry->newStatus->status_name, 'date' => $entry->changed_at]);
-                }
-            }
-        }
-        foreach ($report->followUpAssignments as $assignment) {
-            $timeline->push(['label' => 'Ditugaskan kepada petugas', 'date' => $assignment->assigned_at]);
-            foreach ($assignment->progress as $progress) {
-                $timeline->push(['label' => 'Progres: '.$progress->progress_status, 'date' => $progress->recorded_at]);
-            }
-        }
-        $timeline = $timeline->sortBy('date')->values();
+        $timeline = $this->reportQueries->timeline($report);
 
         return view('reports.show', compact('report', 'timeline'));
     }
@@ -247,18 +208,12 @@ class ReportController extends Controller
     {
         abort_unless($facility->facility_status === 'active', 404);
 
-        $accessibilities = $facility->facilityAccessibilities()->with('accessibilityType')->get();
+        $accessibilities = $facility->facilityAccessibilities()
+            ->with('accessibilityType')
+            ->get();
 
         return response()->json(
-            $accessibilities->map(function ($item) {
-                return [
-                    'id' => $item->facility_accessibility_id,
-                    'name' => $item->accessibilityType->type_name ?? 'Item aksesibilitas',
-                    'location' => $item->location_description,
-                    'condition' => $item->condition_status,
-                    'availability' => $item->availability_status,
-                ];
-            })
+            $accessibilities->map(fn (FacilityAccessibility $item): array => $item->toReportOption())
         );
     }
 }

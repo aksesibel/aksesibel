@@ -5,7 +5,6 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class FollowUpAssignment extends Model
 {
@@ -66,5 +65,21 @@ class FollowUpAssignment extends Model
     public function progress(): HasMany
     {
         return $this->hasMany(FollowUpProgress::class, 'assignment_id', 'assignment_id');
+    }
+
+    /**
+     * Susun entri kronologi penugasan dan progres tindak lanjut.
+     *
+     * @return array<int, array{label: string, date: mixed}>
+     */
+    public function timelineEntries(): array
+    {
+        $entries = [['label' => 'Ditugaskan kepada petugas', 'date' => $this->assigned_at]];
+
+        foreach ($this->progress as $progress) {
+            $entries[] = ['label' => 'Progres: '.$progress->progress_status, 'date' => $progress->recorded_at];
+        }
+
+        return $entries;
     }
 }

@@ -73,14 +73,6 @@ class Report extends Model
             });
     }
 
-    protected function casts(): array
-    {
-        return [
-            'incident_date' => 'date',
-            'is_anonymous' => 'boolean',
-        ];
-    }
-
     public function facilityAccessibility(): BelongsTo
     {
         return $this->belongsTo(
@@ -88,5 +80,13 @@ class Report extends Model
             'facility_accessibility_id',
             'facility_accessibility_id'
         );
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'incident_date' => 'date',
+            'is_anonymous' => 'boolean',
+        ];
     }
 }

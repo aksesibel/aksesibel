@@ -17,10 +17,13 @@ class FacilityAccessibility extends Model
     protected $guarded = [];
 
     public const AVAILABILITY_AVAILABLE = 'available';
+
     public const AVAILABILITY_UNAVAILABLE = 'unavailable';
 
     public const CONDITION_GOOD = 'good';
+
     public const CONDITION_MINOR_DAMAGE = 'minor_damage';
+
     public const CONDITION_MAJOR_DAMAGE = 'major_damage';
 
     // di kode tetap bahasa Inggris, di interface akan menjadi bahasa Indonesia)
@@ -48,5 +51,21 @@ class FacilityAccessibility extends Model
     public function inspections(): HasMany
     {
         return $this->hasMany(AccessibilityInspection::class, 'facility_accessibility_id', 'facility_accessibility_id');
+    }
+
+    /**
+     * Format item aksesibilitas untuk pilihan dropdown formulir laporan.
+     *
+     * @return array{id: int, name: string, location: ?string, condition: ?string, availability: ?string}
+     */
+    public function toReportOption(): array
+    {
+        return [
+            'id' => $this->facility_accessibility_id,
+            'name' => $this->accessibilityType->type_name ?? 'Item aksesibilitas',
+            'location' => $this->location_description,
+            'condition' => $this->condition_status,
+            'availability' => $this->availability_status,
+        ];
     }
 }
