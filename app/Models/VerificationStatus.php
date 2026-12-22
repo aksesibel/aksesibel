@@ -7,6 +7,16 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class VerificationStatus extends Model
 {
+    public const PENDING = 'Menunggu Verifikasi';
+
+    public const VERIFIED = 'Terverifikasi';
+
+    public const REJECTED = 'Ditolak';
+
+    public const CANCELLED = 'Dibatalkan';
+
+    public const COMPLETED = 'Selesai';
+
     protected $table = 'verification_statuses';
 
     protected $primaryKey = 'status_id';
@@ -14,6 +24,11 @@ class VerificationStatus extends Model
     public $timestamps = false;
 
     protected $guarded = [];
+
+    public static function pendingStatus(): ?self
+    {
+        return static::where('status_name', self::PENDING)->first();
+    }
 
     public function reports(): HasMany
     {

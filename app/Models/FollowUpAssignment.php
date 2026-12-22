@@ -67,6 +67,22 @@ class FollowUpAssignment extends Model
         return $this->hasMany(FollowUpProgress::class, 'assignment_id', 'assignment_id');
     }
 
+    /**
+     * Susun entri kronologi penugasan dan progres tindak lanjut.
+     *
+     * @return array<int, array{label: string, date: mixed}>
+     */
+    public function timelineEntries(): array
+    {
+        $entries = [['label' => 'Ditugaskan kepada petugas', 'date' => $this->assigned_at]];
+
+        foreach ($this->progress as $progress) {
+            $entries[] = ['label' => 'Progres: '.$progress->progress_status, 'date' => $progress->recorded_at];
+        }
+
+        return $entries;
+    }
+
     public static function statusLabel(?string $status): string
     {
         return match (strtoupper(trim((string) $status))) {

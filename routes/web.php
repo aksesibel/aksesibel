@@ -20,6 +20,7 @@ use App\Http\Controllers\StatisticsController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\VerificationController;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 
 // ---------------------------------------------------------------
 // Halaman Publik
@@ -119,23 +120,16 @@ Route::middleware(['auth', 'can:manage-supporting-data'])->group(function (): vo
     )->name('facility-accessibilities.inspections.store');
 });
 
-Route::get(
-    '/reports/facilities/{facility}/accessibilities',
-    [ReportController::class, 'getFacilityAccessibilities']
-)->name('reports.facilities.accessibilities');
-
 // PBI-07 dan PBI-09: Kelola Laporan Masyarakat
-Route::get('/reports', [ReportController::class, 'index'])
-    ->name('reports.index');
+Route::prefix('reports')->name('reports.')->controller(ReportController::class)->group(function (): void {
+    Route::get('/facilities/{facility}/accessibilities', 'getFacilityAccessibilities')
+        ->name('facilities.accessibilities');
 
-Route::get('/reports/create', [ReportController::class, 'create'])
-    ->name('reports.create');
-
-Route::post('/reports', [ReportController::class, 'store'])
-    ->name('reports.store');
-
-Route::get('/reports/{report}', [ReportController::class, 'show'])
-    ->name('reports.show');
+    Route::get('/', 'index')->name('index');
+    Route::get('/create', 'create')->name('create');
+    Route::post('/', 'store')->name('store');
+    Route::get('/{report}', 'show')->name('show');
+});
 
 Route::prefix('verifikasi')->name('verifikasi.')->middleware(['auth', 'role:Admin'])->group(function (): void {
     Route::get('/antrean', [VerificationController::class, 'antrean'])
@@ -190,3 +184,20 @@ Route::middleware(['auth', 'role:Admin,Pengelola Fasilitas,Petugas Tindak Lanjut
     Route::get('evidence/{evidence}', [FollowUpEvidenceController::class, 'show'])
         ->name('evidence.show');
 });
+
+// Fallback ketika symlink public/storage belum dibuat (storage:link)
+Route::get('/storage/{path}', function (string $path) {
+    $normalized = ltrim(str_replace('\\', '/', $path), '/');
+
+    if ($normalized === '' || str_contains($normalized, '..') || str_starts_with(basename($normalized), '.')) {
+        abort(404);
+    }
+
+    $disk = Storage::disk('public');
+
+    if (! $disk->exists($normalized)) {
+        abort(404);
+    }
+
+    return $disk->response($normalized);
+})->where('path', '.*')->name('storage.public');
