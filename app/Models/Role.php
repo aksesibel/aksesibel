@@ -17,6 +17,13 @@ class Role extends Model
 
     public const PROPOSAL_ROLES = [self::PUBLIC, self::ADMIN, self::FACILITY_MANAGER];
 
+    public const USER_MANAGEABLE_ROLES = [
+        self::PUBLIC,
+        self::ADMIN,
+        self::FACILITY_MANAGER,
+        self::FOLLOW_UP_OFFICER,
+    ];
+
     protected $table = 'roles';
 
     protected $primaryKey = 'role_id';

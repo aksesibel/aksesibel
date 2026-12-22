@@ -1,5 +1,23 @@
 # Laporan Pengujian Otomatis PBI-16–18
 
+## Uji integrasi staging — 20 November 2026 (WIB)
+
+Pengujian lokal menggunakan commit `0d0878c` dari `origin/staging`, server MySQL 26.10.0 sementara dengan collation `utf8mb4_unicode_ci`, dan Chrome dengan locale aplikasi `id`. Aplikasi memakai data fiktif di database `aksesibel_testing`.
+
+| Pengujian | Hasil |
+| --- | --- |
+| PHPUnit pada MySQL, termasuk tes konkurensi | **280 lulus**, 1.132 asersi |
+| Playwright di Chrome | **20 lulus**, terdiri atas 19 skenario PBI-16–18 dan satu skenario lintas modul |
+| Build Vite | **Lulus** |
+
+Pada skenario lintas modul, Pengelola Fasilitas membuat periode aktif dan melihat 0 laporan setelah menerapkan tiga filter. Masyarakat mengirim laporan dan menerima nomor laporan dengan status **Menunggu Verifikasi**. Admin membuka laporan dengan nomor yang sama di antrean. Statistik untuk periode, kategori fasilitas, dan kategori kendala yang sama kemudian menampilkan tepat **1 laporan** dengan status tersebut.
+
+**Temuan verifikasi.** Sebagai Admin, buka laporan baru di antrean, pilih **Terima & verifikasi**, lalu kirim keputusan dan muat ulang halaman. Hasil yang diharapkan adalah status **Terverifikasi** yang tersimpan. Hasil aktual adalah pesan **Laporan berhasil diverifikasi (simulasi)** dan status tetap **Menunggu Verifikasi** setelah halaman dimuat ulang. Skenario lintas modul mengonfirmasi laporan masuk ke antrean serta dihitung di statistik.
+
+Pada putaran awal Chrome tanpa locale `id`, dua tes gagal pada pencocokan pesan validasi karena aplikasi menampilkan pesan berbahasa Inggris. Putaran akhir memakai `APP_LOCALE=id`, sesuai `.env.example`, dan kedua tes lulus.
+
+## Pengujian awal PBI-16–18 — 1 November 2026
+
 Tanggal: **1 November 2026, Asia/Jakarta (WIB)**. Penanggung jawab modul: **Rajendra Aulya Marsa Ilham — 102022580015**. Branch tetap **`rajendra_branch`**.
 
 ## Hasil akhir

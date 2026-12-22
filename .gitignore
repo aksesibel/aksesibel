@@ -26,3 +26,9 @@ Homestead.json
 Homestead.yaml
 Thumbs.db
 /aksesibel/
+
+# Laravel Dusk
+.env.dusk.local
+/tests/Browser/screenshots
+/tests/Browser/console
+/tests/Browser/source

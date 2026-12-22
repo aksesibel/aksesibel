@@ -10,18 +10,19 @@ class AccessibilityTypeController extends Controller
 {
     public function index(Request $request)
     {
+        $rawQuery = $request->query('q');
+        $q = is_string($rawQuery) ? trim($rawQuery) : '';
+
         $query = AccessibilityType::withCount('facilityAccessibilities');
 
-        if ($request->filled('q')) {
-            $query->where('type_name', 'like', '%' . $request->q . '%');
+        if ($q !== '') {
+            $query->where('type_name', 'like', '%'.$q.'%');
         }
 
         $types = $query
             ->orderBy('type_name')
             ->paginate(10)
             ->withQueryString();
-
-        $q = $request->q;
 
         return view('accessibility-types.index', compact('types', 'q'));
     }
@@ -56,7 +57,7 @@ class AccessibilityTypeController extends Controller
                 'string',
                 'max:255',
                 Rule::unique('accessibility_types', 'type_name')
-                    ->ignore($accessibilityType->accessibility_type_id, 'accessibility_type_id')
+                    ->ignore($accessibilityType->accessibility_type_id, 'accessibility_type_id'),
             ],
             'description' => ['nullable', 'string'],
         ]);

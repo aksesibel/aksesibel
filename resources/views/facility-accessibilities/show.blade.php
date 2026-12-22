@@ -78,7 +78,7 @@
             <div class="field">
                 <label for="inspection_date">Tanggal Pemeriksaan</label>
                 <input type="date" id="inspection_date" name="inspection_date"
-                    value="{{ old('inspection_date', date('Y-m-d')) }}" required>
+                    value="{{ old('inspection_date', now()->toDateString()) }}" max="{{ now()->toDateString() }}" required>
                 @error('inspection_date')
                     <small class="text-danger">{{ $message }}</small>
                 @enderror

@@ -46,10 +46,10 @@ class UserManagement
                     throw new AuthorizationException('Hak pengelolaan akun Anda telah berubah.');
                 }
 
-                $assignableRoleIds = $roles->whereInStrict('role_name', Role::PROPOSAL_ROLES)->modelKeys();
+                $assignableRoleIds = $roles->whereInStrict('role_name', Role::USER_MANAGEABLE_ROLES)->modelKeys();
 
                 if (array_key_exists('role_id', $data) && ! in_array((int) $data['role_id'], $assignableRoleIds, true)) {
-                    throw ValidationException::withMessages(['role_id' => 'Pilih peran Masyarakat, Admin, atau Pengelola Fasilitas.']);
+                    throw ValidationException::withMessages(['role_id' => 'Pilih peran Masyarakat, Admin, Pengelola Fasilitas, atau Petugas Tindak Lanjut.']);
                 }
 
                 if ($target === null) {

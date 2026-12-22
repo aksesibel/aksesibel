@@ -14,11 +14,14 @@ class MasterDataSeederTest extends TestCase
 {
     use LazilyRefreshDatabase;
 
-    public function test_clean_installation_seeds_only_the_three_proposal_roles_and_no_accounts(): void
+    public function test_clean_installation_seeds_required_roles_and_no_accounts(): void
     {
         $this->seed(DatabaseSeeder::class);
 
-        $this->assertSame(['Admin', 'Masyarakat', 'Pengelola Fasilitas'], Role::orderBy('role_name')->pluck('role_name')->all());
+        $this->assertSame(
+            ['Admin', 'Masyarakat', 'Pengelola Fasilitas', 'Petugas Tindak Lanjut'],
+            Role::orderBy('role_name')->pluck('role_name')->all(),
+        );
         $this->assertDatabaseCount('users', 0);
     }
 

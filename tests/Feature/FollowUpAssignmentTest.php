@@ -11,9 +11,12 @@ use App\Models\ReportingPeriod;
 use App\Models\Role;
 use App\Models\User;
 use App\Models\Verification;
+use App\Models\VerificationHistory;
 use App\Models\VerificationStatus;
+use App\Services\FollowUpAssignmentManagement;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 class FollowUpAssignmentTest extends TestCase
@@ -116,6 +119,31 @@ class FollowUpAssignmentTest extends TestCase
             ->assertOk();
     }
 
+    public function test_create_form_only_offers_eligible_reports_without_active_or_unreviewed_assignments(): void
+    {
+        $available = $this->createReport($this->statusDalamTindakLanjut->getKey());
+        $active = $this->createReport($this->statusDalamTindakLanjut->getKey());
+        $completed = $this->createReport($this->statusDalamTindakLanjut->getKey());
+
+        foreach ([[$active, 'in_progress'], [$completed, 'completed']] as [$report, $status]) {
+            FollowUpAssignment::create([
+                'report_id' => $report->getKey(),
+                'assigned_to' => $this->officer->getKey(),
+                'assigned_by' => $this->admin->getKey(),
+                'assignment_status' => $status,
+                'assigned_at' => now(),
+            ]);
+        }
+
+        $this->actingAs($this->admin)
+            ->get(route('follow-up-assignments.create'))
+            ->assertOk()
+            ->assertViewHas('reports', fn ($reports) => $reports->contains('report_id', $available->getKey())
+                && $reports->contains('report_id', $this->reportInFollowUp->getKey())
+                && ! $reports->contains('report_id', $active->getKey())
+                && ! $reports->contains('report_id', $completed->getKey()));
+    }
+
     // ── Buat penugasan ─────────────────────────────────────────
 
     public function test_admin_can_create_assignment(): void
@@ -136,6 +164,187 @@ class FollowUpAssignmentTest extends TestCase
             'assignment_status' => 'assigned',
             'assignment_notes' => 'Segera tangani jalur kursi roda.',
         ]);
+    }
+
+    public function test_report_with_active_or_unreviewed_assignment_cannot_be_assigned_again(): void
+    {
+        $payload = [
+            'report_id' => $this->reportInFollowUp->report_id,
+            'assigned_to' => $this->officer->id,
+        ];
+
+        $this->actingAs($this->admin)
+            ->post(route('follow-up-assignments.store'), $payload)
+            ->assertSessionHasNoErrors();
+
+        foreach (['assigned', 'in_progress'] as $openStatus) {
+            FollowUpAssignment::query()->update(['assignment_status' => $openStatus]);
+
+            $this->actingAs($this->admin)
+                ->post(route('follow-up-assignments.store'), $payload)
+                ->assertSessionHasErrors('report_id');
+        }
+
+        $this->assertDatabaseCount('follow_up_assignments', 1);
+
+        // Hasil selesai harus diputuskan Admin sebelum penugasan baru dibuat.
+        FollowUpAssignment::query()->update(['assignment_status' => 'completed']);
+
+        $this->actingAs($this->admin)
+            ->post(route('follow-up-assignments.store'), $payload)
+            ->assertSessionHasErrors('report_id');
+
+        $source = FollowUpAssignment::query()->sole();
+        $this->actingAs($this->admin)
+            ->post(route('follow-up-assignments.rework', $source), [
+                'assigned_to' => $this->officer->getKey(),
+                'assignment_notes' => 'Perbaiki kembali jalur yang masih terhalang.',
+            ])
+            ->assertRedirect();
+
+        $rework = FollowUpAssignment::query()->where('rework_of_assignment_id', $source->getKey())->sole();
+        $this->assertSame('assigned', $rework->assignment_status);
+        $this->assertSame($source->getKey(), $rework->rework_of_assignment_id);
+        $this->assertSame('Perbaiki kembali jalur yang masih terhalang.', $rework->assignment_notes);
+        $this->assertDatabaseCount('follow_up_assignments', 2);
+
+        $this->actingAs($this->admin)
+            ->get(route('follow-up-assignments.show', $rework))
+            ->assertOk()
+            ->assertSee('Riwayat pengerjaan ulang')
+            ->assertSee(route('follow-up-assignments.show', $source));
+
+        $this->get(route('follow-up-assignments.show', $source))
+            ->assertOk()
+            ->assertSee(route('follow-up-assignments.show', $rework));
+
+        $this->actingAs($this->admin)
+            ->post(route('follow-up-assignments.rework', $source), [
+                'assigned_to' => $this->officer->getKey(),
+                'assignment_notes' => 'Percobaan pengerjaan ulang kedua.',
+            ])
+            ->assertSessionHasErrors('assignment_status');
+
+        $this->assertDatabaseCount('follow_up_assignments', 2);
+    }
+
+    public function test_admin_cannot_request_rework_for_an_assignment_that_is_not_completed(): void
+    {
+        $assignment = FollowUpAssignment::create([
+            'report_id' => $this->reportInFollowUp->getKey(),
+            'assigned_to' => $this->officer->getKey(),
+            'assigned_by' => $this->admin->getKey(),
+            'assignment_status' => 'in_progress',
+            'assigned_at' => now(),
+        ]);
+
+        $this->actingAs($this->admin)
+            ->post(route('follow-up-assignments.rework', $assignment), [
+                'assigned_to' => $this->officer->getKey(),
+                'assignment_notes' => 'Perbaiki bagian yang masih rusak.',
+            ])
+            ->assertSessionHasErrors('assignment_status');
+
+        $this->assertDatabaseCount('follow_up_assignments', 1);
+    }
+
+    public function test_manager_cannot_request_rework(): void
+    {
+        $manager = User::factory()->create([
+            'role_id' => Role::create(['role_name' => Role::FACILITY_MANAGER])->getKey(),
+            'account_status' => 'active',
+        ]);
+        $assignment = FollowUpAssignment::create([
+            'report_id' => $this->reportInFollowUp->getKey(),
+            'assigned_to' => $this->officer->getKey(),
+            'assigned_by' => $this->admin->getKey(),
+            'assignment_status' => 'completed',
+            'assigned_at' => now(),
+        ]);
+
+        $this->actingAs($manager)
+            ->post(route('follow-up-assignments.rework', $assignment), [
+                'assigned_to' => $this->officer->getKey(),
+                'assignment_notes' => 'Perbaiki bagian yang masih rusak.',
+            ])
+            ->assertForbidden();
+
+        $this->assertDatabaseCount('follow_up_assignments', 1);
+    }
+
+    public function test_report_without_verified_forwarding_history_cannot_be_assigned_or_listed(): void
+    {
+        $report = $this->createReport($this->statusDalamTindakLanjut->getKey(), false);
+
+        $this->actingAs($this->admin)
+            ->post(route('follow-up-assignments.store'), [
+                'report_id' => $report->getKey(),
+                'assigned_to' => $this->officer->getKey(),
+            ])
+            ->assertSessionHasErrors('report_id');
+
+        $this->get(route('follow-up-assignments.ready-reports', ['stage' => 'unassigned']))
+            ->assertOk()
+            ->assertViewHas('reports', fn ($reports) => ! $reports->contains('report_id', $report->getKey()));
+
+        $this->get(route('follow-up-assignments.create'))
+            ->assertOk()
+            ->assertViewHas('reports', fn ($reports) => ! $reports->contains('report_id', $report->getKey()));
+
+        $this->assertDatabaseCount('follow_up_assignments', 0);
+    }
+
+    public function test_assignment_service_rechecks_report_eligibility_after_request_validation(): void
+    {
+        $this->reportInFollowUp->update(['status_id' => $this->statusTerverifikasi->getKey()]);
+
+        try {
+            app(FollowUpAssignmentManagement::class)->create($this->admin, [
+                'report_id' => $this->reportInFollowUp->getKey(),
+                'assigned_to' => $this->officer->getKey(),
+            ]);
+
+            $this->fail('A report that is no longer eligible must not be assigned.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('report_id', $exception->errors());
+        }
+
+        $this->assertDatabaseCount('follow_up_assignments', 0);
+    }
+
+    public function test_assignment_service_rechecks_officer_eligibility_after_request_validation(): void
+    {
+        $this->officer->update(['account_status' => 'inactive']);
+
+        try {
+            app(FollowUpAssignmentManagement::class)->create($this->admin, [
+                'report_id' => $this->reportInFollowUp->getKey(),
+                'assigned_to' => $this->officer->getKey(),
+            ]);
+
+            $this->fail('An inactive officer must not receive an assignment.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('assigned_to', $exception->errors());
+        }
+
+        $this->assertDatabaseCount('follow_up_assignments', 0);
+    }
+
+    public function test_admin_cannot_confirm_completion_without_a_completed_assignment(): void
+    {
+        $completed = VerificationStatus::create(['status_name' => 'Selesai']);
+
+        $this->actingAs($this->admin)
+            ->post(route('follow-up-assignments.complete', $this->reportInFollowUp), [
+                'notes' => 'Diperiksa.',
+            ])
+            ->assertSessionHasErrors('assignment_status');
+
+        $this->assertDatabaseHas('reports', [
+            'report_id' => $this->reportInFollowUp->getKey(),
+            'status_id' => $this->statusDalamTindakLanjut->getKey(),
+        ]);
+        $this->assertDatabaseCount('verification_histories', 1);
     }
 
     public function test_officer_cannot_create_assignment(): void
@@ -345,7 +554,15 @@ class FollowUpAssignmentTest extends TestCase
         $this->get(route('follow-up-assignments.ready-reports', ['stage' => 'review']))
             ->assertOk()
             ->assertViewHas('reports', fn ($reports) => $reports->pluck('report_id')->all() === [$review->getKey()])
-            ->assertSee(route('verifikasi.status.update', $review));
+            ->assertSee(route('follow-up-assignments.complete', $review));
+
+        $reviewAssignment = FollowUpAssignment::query()
+            ->where('report_id', $review->getKey())
+            ->where('assignment_status', 'completed')
+            ->firstOrFail();
+        $this->get(route('follow-up-assignments.ready-reports', ['stage' => 'review']))
+            ->assertOk()
+            ->assertSee(route('follow-up-assignments.rework', $reviewAssignment));
 
         $manager = User::factory()->create([
             'role_id' => Role::create(['role_name' => Role::FACILITY_MANAGER])->getKey(),
@@ -354,25 +571,49 @@ class FollowUpAssignmentTest extends TestCase
         $this->actingAs($manager)
             ->get(route('follow-up-assignments.ready-reports', ['stage' => 'review']))
             ->assertOk()
-            ->assertDontSee(route('verifikasi.status.update', $review));
+            ->assertDontSee(route('follow-up-assignments.complete', $review))
+            ->assertDontSee(route('follow-up-assignments.rework', $reviewAssignment));
+
+        $this->post(route('follow-up-assignments.complete', $review), [
+            'notes' => 'Konfirmasi oleh pengelola fasilitas.',
+        ])->assertForbidden();
 
         $this->actingAs($this->admin)
-            ->post(route('verifikasi.status.update', $review), [
-                'status_id' => $completed->getKey(),
+            ->post(route('follow-up-assignments.complete', $handling), [
+                'notes' => 'Ada penugasan yang masih berjalan.',
+            ])
+            ->assertSessionHasErrors('assignment_status');
+
+        $this->actingAs($this->admin)
+            ->post(route('follow-up-assignments.complete', $review), [
                 'notes' => 'Hasil penanganan sudah diperiksa.',
-            ])->assertRedirectToRoute('verifikasi.status', ['kelola' => $review->getKey()]);
+            ])->assertRedirectToRoute('follow-up-assignments.ready-reports', ['stage' => 'review']);
+
+        $this->assertDatabaseHas('reports', [
+            'report_id' => $review->getKey(),
+            'status_id' => $completed->getKey(),
+        ]);
+        $this->assertDatabaseHas('verification_histories', [
+            'actor_id' => $this->admin->getKey(),
+            'previous_status_id' => $this->statusDalamTindakLanjut->getKey(),
+            'new_status_id' => $completed->getKey(),
+            'notes' => 'Hasil penanganan sudah diperiksa.',
+        ]);
 
         $this->get(route('follow-up-assignments.ready-reports', ['stage' => 'review']))
             ->assertOk()
             ->assertViewHas('counts', ['unassigned' => 1, 'handling' => 1, 'review' => 0]);
     }
 
-    public function test_ready_reports_displays_actual_reporter_and_facility_data(): void
+    public function test_ready_reports_does_not_expose_reporter_identity(): void
     {
         $this->actingAs($this->admin)
             ->get(route('follow-up-assignments.ready-reports', ['selected_id' => $this->reportInFollowUp->report_id]))
             ->assertOk()
-            ->assertSee($this->citizen->name)
+            ->assertSee($this->reportInFollowUp->report_number)
+            ->assertSee($this->reportInFollowUp->facility->name)
+            ->assertDontSee($this->citizen->name)
+            ->assertDontSee($this->citizen->email)
             ->assertDontSee('Rina W. (privat)')
             ->assertDontSee('Pintu masuk utara')
             ->assertDontSee('jalur-pemandu.jpg');
@@ -546,7 +787,7 @@ class FollowUpAssignmentTest extends TestCase
      * Buat Report minimal untuk testing.
      * Memerlukan tabel pendukung (facility_categories, facilities, issue_categories, reporting_periods).
      */
-    private function createReport(int $statusId): Report
+    private function createReport(int $statusId, bool $withForwardingHistory = true): Report
     {
         // Buat dependensi minimal jika belum ada
         $facilityCategory = FacilityCategory::firstOrCreate(
@@ -564,7 +805,7 @@ class FollowUpAssignmentTest extends TestCase
             ['start_date' => now()->startOfYear(), 'end_date' => now()->endOfYear()],
         );
 
-        return Report::create([
+        $report = Report::create([
             'report_number' => 'RPT-'.fake()->unique()->numerify('######'),
             'user_id' => $this->citizen->id,
             'facility_id' => $facility->facility_id,
@@ -573,5 +814,26 @@ class FollowUpAssignmentTest extends TestCase
             'period_id' => $period->period_id,
             'description' => 'Laporan tes.',
         ]);
+
+        if ($withForwardingHistory && $statusId === $this->statusDalamTindakLanjut->getKey()) {
+            $verification = Verification::create([
+                'report_id' => $report->getKey(),
+                'verifier_id' => $this->admin->getKey(),
+                'verification_result' => 'Dalam Tindak Lanjut',
+                'notes' => 'Laporan diverifikasi dan diteruskan.',
+                'verified_at' => null,
+            ]);
+
+            VerificationHistory::create([
+                'verification_id' => $verification->getKey(),
+                'actor_id' => $this->admin->getKey(),
+                'previous_status_id' => $this->statusTerverifikasi->getKey(),
+                'new_status_id' => $this->statusDalamTindakLanjut->getKey(),
+                'notes' => 'Laporan diverifikasi dan diteruskan.',
+                'changed_at' => now(),
+            ]);
+        }
+
+        return $report;
     }
 }

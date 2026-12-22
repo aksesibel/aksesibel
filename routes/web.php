@@ -169,6 +169,14 @@ Route::middleware(['auth', 'role:Admin,Pengelola Fasilitas,Petugas Tindak Lanjut
         ->name('follow-up-assignments.store')
         ->middleware('role:Admin,Pengelola Fasilitas');
 
+    Route::post('follow-up-assignments/{follow_up_assignment}/rework', [FollowUpAssignmentController::class, 'rework'])
+        ->name('follow-up-assignments.rework')
+        ->middleware('role:Admin');
+
+    Route::post('follow-up-assignments/{report}/complete', [FollowUpAssignmentController::class, 'complete'])
+        ->name('follow-up-assignments.complete')
+        ->middleware('role:Admin');
+
     Route::resource('follow-up-assignments', FollowUpAssignmentController::class)
         ->only(['index', 'show'])
         ->parameter('follow-up-assignments', 'follow_up_assignment');
