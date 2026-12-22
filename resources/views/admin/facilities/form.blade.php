@@ -51,7 +51,7 @@
             </div>
         @endif
 
-        <form action="{{ $action }}" method="POST" novalidate x-data="facilityForm()" x-init="init()"
+        <form action="{{ $action }}" method="POST" novalidate x-data="facilityForm()"
             aria-label="{{ $title }}">
             @csrf
             @if($method === 'PUT') @method('PUT') @endif
