@@ -20,6 +20,7 @@ use App\Http\Controllers\StatisticsController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\VerificationController;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 
 // ---------------------------------------------------------------
 // Halaman Publik
@@ -183,3 +184,20 @@ Route::middleware(['auth', 'role:Admin,Pengelola Fasilitas,Petugas Tindak Lanjut
     Route::get('evidence/{evidence}', [FollowUpEvidenceController::class, 'show'])
         ->name('evidence.show');
 });
+
+// Fallback ketika symlink public/storage belum dibuat (storage:link)
+Route::get('/storage/{path}', function (string $path) {
+    $normalized = ltrim(str_replace('\\', '/', $path), '/');
+
+    if ($normalized === '' || str_contains($normalized, '..') || str_starts_with(basename($normalized), '.')) {
+        abort(404);
+    }
+
+    $disk = Storage::disk('public');
+
+    if (! $disk->exists($normalized)) {
+        abort(404);
+    }
+
+    return $disk->response($normalized);
+})->where('path', '.*')->name('storage.public');

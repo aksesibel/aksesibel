@@ -120,6 +120,16 @@ class CommunityReportingTest extends TestCase
             ->assertDontSee('LAP-BEDA-JUDUL');
     }
 
+    public function test_public_storage_fallback_serves_uploaded_evidence_and_blocks_traversal(): void
+    {
+        Storage::fake('public');
+        Storage::disk('public')->put('report-evidences/bukti.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='));
+
+        $this->get('/storage/report-evidences/bukti.png')->assertOk();
+        $this->get('/storage/.gitignore')->assertNotFound();
+        $this->get('/storage/../.env')->assertNotFound();
+    }
+
     private function createReporter(): User
     {
         $role = Role::firstOrCreate(['role_name' => Role::PUBLIC]);
