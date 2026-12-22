@@ -49,4 +49,9 @@ class FollowUpProgress extends Model
     {
         return $this->hasMany(FollowUpEvidence::class, 'progress_id', 'progress_id');
     }
+
+    public static function isCompletedStatus(?string $status): bool
+    {
+        return in_array(strtolower(trim((string) $status)), ['selesai', 'completed', 'tuntas'], true);
+    }
 }
