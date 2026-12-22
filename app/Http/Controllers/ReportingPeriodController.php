@@ -2,20 +2,23 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\DeletesReferencedResources;
+use App\Http\Controllers\Concerns\FiltersManagementIndex;
 use App\Http\Requests\ReportingPeriodRequest;
 use App\Models\ReportingPeriod;
-use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class ReportingPeriodController extends Controller
 {
+    use DeletesReferencedResources;
+    use FiltersManagementIndex;
+
     public function index(Request $request): View
     {
-        $filters = $request->validate(['q' => ['nullable', 'string', 'max:255']]);
-        $periods = ReportingPeriod::query()
-            ->when(filled($filters['q'] ?? null), fn ($query) => $query->where('period_name', 'like', '%'.$filters['q'].'%'))
+        $filters = $this->validateIndexFilters($request);
+        $periods = $this->applySearchFilter(ReportingPeriod::query(), $filters, 'period_name')
             ->withCount('reports')
             ->orderByDesc('start_date')->orderByDesc('period_id')
             ->paginate(15)->withQueryString();
@@ -56,19 +59,14 @@ class ReportingPeriodController extends Controller
 
     public function destroy(ReportingPeriod $reportingPeriod): RedirectResponse
     {
-        if ($reportingPeriod->reports()->exists()) {
-            return back()->with('error', 'Periode digunakan laporan dan tidak dapat dihapus. Hubungan laporan harus tetap dipertahankan.');
-        }
+        $response = $this->deleteReferencedResource(
+            $reportingPeriod,
+            fn () => $reportingPeriod->reports()->exists(),
+            'Periode digunakan laporan dan tidak dapat dihapus. Hubungan laporan harus tetap dipertahankan.',
+        );
 
-        try {
-            $reportingPeriod->delete();
-        } catch (QueryException $exception) {
-            if ((int) ($exception->errorInfo[1] ?? 0) !== 1451
-                && ! str_contains($exception->getMessage(), 'FOREIGN KEY constraint failed')) {
-                throw $exception;
-            }
-
-            return back()->with('error', 'Periode digunakan laporan dan tidak dapat dihapus. Hubungan laporan harus tetap dipertahankan.');
+        if ($response !== null) {
+            return $response;
         }
 
         return to_route('manage.reporting-periods.index')->with('success', 'Periode pelaporan berhasil dihapus.');
