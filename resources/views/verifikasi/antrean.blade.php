@@ -20,7 +20,7 @@
 <div class="grid grid-cols-1 min-w-0 items-start gap-5 lg:grid-cols-[minmax(14rem,1fr)_minmax(0,2.55fr)]">
     <section class="grid grid-cols-1 min-w-0 gap-3" aria-label="Daftar antrean">
         <form action="{{ route('verifikasi.antrean') }}" method="GET" class="grid gap-1.5">
-            <label for="search-report">Cari nomor atau fasilitas</label>
+            <label for="search-report">Cari nomor, judul, uraian, atau fasilitas</label>
             <div class="relative">
                 <input type="search" id="search-report" name="search" value="{{ is_string(request('search')) ? request('search') : '' }}" placeholder="Cari laporan" class="field !mt-0 !pr-11">
                 <button type="submit" class="icon-button absolute inset-y-0 right-1" aria-label="Cari laporan"><x-icon name="search" :size="17" /></button>
