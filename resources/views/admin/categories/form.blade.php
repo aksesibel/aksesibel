@@ -6,7 +6,7 @@
     $nextOrder  = $nextOrder ?? ($isEdit ? $category->sort_order : 0);
 @endphp
 
-<x-layout :title="$title">
+<x-layout :title="$title" :show-heading="false">
 
 <div class="max-w-2xl mx-auto px-4 sm:px-6 py-10">
 

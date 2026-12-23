@@ -18,7 +18,7 @@
         ? json_decode($facility->operating_hours, true) : [];
 @endphp
 
-<x-layout :title="$title">
+<x-layout :title="$title" :show-heading="false">
 
     {{-- Leaflet CSS --}}
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
