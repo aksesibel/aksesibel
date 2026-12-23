@@ -20,6 +20,10 @@ class RegionController extends Controller
         $level    = $request->input('level');
         $parentId = $request->input('parent_id') ?? $request->input('parentId');
 
+        // Nilai berbentuk array (mis. ?level[]=x) diabaikan agar tidak memicu error 500.
+        $level    = is_string($level) ? trim($level) : null;
+        $parentId = is_string($parentId) || is_int($parentId) ? trim((string) $parentId) : null;
+
         $cacheKey = 'regions:index:' . strtoupper((string) $level) . ':' . (string) $parentId;
 
         $regions = Cache::remember($cacheKey, now()->addHours(12), function () use ($level, $parentId) {
