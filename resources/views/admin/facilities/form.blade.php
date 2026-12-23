@@ -51,7 +51,7 @@
             </div>
         @endif
 
-        <form action="{{ $action }}" method="POST" novalidate x-data="facilityForm()" x-init="init()"
+        <form action="{{ $action }}" method="POST" novalidate x-data="facilityForm()"
             aria-label="{{ $title }}">
             @csrf
             @if($method === 'PUT') @method('PUT') @endif
@@ -488,7 +488,7 @@
 
     {{-- Leaflet JS + Alpine logic --}}
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
-        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV/XN2GKDk=" crossorigin=""></script>
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 
     <script>
         function facilityForm() {
