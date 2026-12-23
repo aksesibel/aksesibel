@@ -377,6 +377,13 @@ function facilityList() {
         },
 
         // -----------------------------------------------------------
+        // Objek Leaflet tidak boleh dibungkus Proxy reaktif Alpine:
+        // animasi zoom Leaflet bisa error (_latLngToNewLayerPoint) bila dibungkus.
+        raw(obj) {
+            Object.defineProperty(obj, '__v_skip', { value: true });
+            return obj;
+        },
+
         // Peta
         // -----------------------------------------------------------
         initMap() {
@@ -389,14 +396,14 @@ function facilityList() {
                     ? [parseFloat(this.userLat), parseFloat(this.userLng)]
                     : [-6.2, 106.816];
 
-                this.map = L.map('list-map', { keyboard: true, scrollWheelZoom: true }).setView(start, 11);
+                this.map = this.raw(L.map('list-map', { keyboard: true, scrollWheelZoom: true })).setView(start, 11);
 
                 L.tileLayer(@json(config('services.osm.tile_url')), {
                     attribution: @json(config('services.osm.tile_attribution')),
                     maxZoom: {{ (int) config('services.osm.tile_max_zoom', 19) }},
                 }).addTo(this.map);
 
-                this.cluster = L.markerClusterGroup({
+                this.cluster = this.raw(L.markerClusterGroup({
                     showCoverageOnHover: false,
                     maxClusterRadius: 60,
                     iconCreateFunction: (c) => L.divIcon({
@@ -404,7 +411,7 @@ function facilityList() {
                         className: 'marker-cluster-custom',
                         iconSize: L.point(48, 48),
                     }),
-                });
+                }));
                 this.map.addLayer(this.cluster);
 
                 // Perubahan area: tampilkan tombol "Cari di area ini" (tidak memuat otomatis)
@@ -496,7 +503,7 @@ function facilityList() {
                     popupAnchor: [0, -28],
                 });
 
-                const marker = L.marker([lat, lng], { icon, keyboard: true, title: p.name });
+                const marker = this.raw(L.marker([lat, lng], { icon, keyboard: true, title: p.name }));
 
                 marker.bindPopup(`
                     <div style="min-width:200px">
