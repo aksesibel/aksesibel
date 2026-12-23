@@ -1,8 +1,8 @@
 <x-layout title="Daftar Fasilitas">
 
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
-<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" crossorigin="">
-<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" crossorigin="">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" integrity="sha256-YU3qCpj/P06tdPBJGPax0bm6Q1wltfwjsho5TR4+TYc=" crossorigin="">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" integrity="sha256-YSWCMtmNZNwqex4CEw1nQhvFub2lmU7vcCKP+XVwwXA=" crossorigin="">
 
 <style>
     /* Kontrol peta minimal 44x44px agar mudah disentuh (WCAG 2.5.5) */
@@ -87,7 +87,7 @@
                     </select>
                 </div>
                 @if(request()->filled('region_id'))
-                    <input type="hidden" name="region_id" value="{{ request('region_id') }}" form="facility-filter">
+                    <input type="hidden" name="region_id" value="{{ is_string(request('region_id')) ? request('region_id') : '' }}" form="facility-filter">
                 @endif
                 <fieldset class="grid gap-1.5">
                     <legend class="mb-2 text-sm font-semibold">Sarana yang dibutuhkan</legend>
@@ -274,8 +274,8 @@
     </div>
 </div>
 
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js" crossorigin=""></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js" integrity="sha256-Hk4dIpcqOSb0hZjgyvFOP+cEmDXUKKNE/tT542ZbNQg=" crossorigin=""></script>
 <script>
 function facilityList() {
     return {
@@ -296,16 +296,16 @@ function facilityList() {
         reducedMotion: false,
 
         // Filter aktif (tersinkron dengan query string di sisi server)
-        provinceId: @json((string) request('province_id', '')),
-        cityId:     @json((string) request('city_id', '')),
-        districtId: @json((string) request('district_id', '')),
+        provinceId: @json(is_string(request('province_id')) ? request('province_id') : ''),
+        cityId:     @json(is_string(request('city_id')) ? request('city_id') : ''),
+        districtId: @json(is_string(request('district_id')) ? request('district_id') : ''),
         cities:     @json($cities->map(fn ($c) => ['region_id' => $c->region_id, 'name' => $c->name])->values()),
         districts:  @json($districts->map(fn ($d) => ['region_id' => $d->region_id, 'name' => $d->name])->values()),
 
         // Koordinat pengguna (hanya di klien, tidak dikirim/disimpan di server)
-        userLat: @json((string) request('lat', '')),
-        userLng: @json((string) request('lng', '')),
-        sortBy:  @json((string) request('sort', '')),
+        userLat: @json(is_string(request('lat')) ? request('lat') : ''),
+        userLng: @json(is_string(request('lng')) ? request('lng') : ''),
+        sortBy:  @json(is_string(request('sort')) ? request('sort') : ''),
         geoBusy:   false,
         geoStatus: '',
 
@@ -377,6 +377,13 @@ function facilityList() {
         },
 
         // -----------------------------------------------------------
+        // Objek Leaflet tidak boleh dibungkus Proxy reaktif Alpine:
+        // animasi zoom Leaflet bisa error (_latLngToNewLayerPoint) bila dibungkus.
+        raw(obj) {
+            Object.defineProperty(obj, '__v_skip', { value: true });
+            return obj;
+        },
+
         // Peta
         // -----------------------------------------------------------
         initMap() {
@@ -389,14 +396,14 @@ function facilityList() {
                     ? [parseFloat(this.userLat), parseFloat(this.userLng)]
                     : [-6.2, 106.816];
 
-                this.map = L.map('list-map', { keyboard: true, scrollWheelZoom: true }).setView(start, 11);
+                this.map = this.raw(L.map('list-map', { keyboard: true, scrollWheelZoom: true })).setView(start, 11);
 
                 L.tileLayer(@json(config('services.osm.tile_url')), {
                     attribution: @json(config('services.osm.tile_attribution')),
                     maxZoom: {{ (int) config('services.osm.tile_max_zoom', 19) }},
                 }).addTo(this.map);
 
-                this.cluster = L.markerClusterGroup({
+                this.cluster = this.raw(L.markerClusterGroup({
                     showCoverageOnHover: false,
                     maxClusterRadius: 60,
                     iconCreateFunction: (c) => L.divIcon({
@@ -404,7 +411,7 @@ function facilityList() {
                         className: 'marker-cluster-custom',
                         iconSize: L.point(48, 48),
                     }),
-                });
+                }));
                 this.map.addLayer(this.cluster);
 
                 // Perubahan area: tampilkan tombol "Cari di area ini" (tidak memuat otomatis)
@@ -496,7 +503,7 @@ function facilityList() {
                     popupAnchor: [0, -28],
                 });
 
-                const marker = L.marker([lat, lng], { icon, keyboard: true, title: p.name });
+                const marker = this.raw(L.marker([lat, lng], { icon, keyboard: true, title: p.name }));
 
                 marker.bindPopup(`
                     <div style="min-width:200px">

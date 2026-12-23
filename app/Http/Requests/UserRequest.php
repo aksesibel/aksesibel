@@ -15,6 +15,17 @@ class UserRequest extends FormRequest
         return $this->user()?->can('manage-supporting-data') ?? false;
     }
 
+    /**
+     * Simpan email dalam huruf kecil tanpa spasi agar tidak ada akun ganda
+     * yang hanya berbeda huruf besar/kecil.
+     */
+    protected function prepareForValidation(): void
+    {
+        if (is_string($this->input('email'))) {
+            $this->merge(['email' => mb_strtolower(trim($this->input('email')))]);
+        }
+    }
+
     public function rules(): array
     {
         $user = $this->route('user');

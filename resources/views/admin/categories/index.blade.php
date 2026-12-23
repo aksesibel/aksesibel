@@ -1,6 +1,6 @@
-<x-layout title="Panel Admin – Kategori">
+<x-layout title="Panel Admin – Kategori" :show-heading="false">
 
-<div class="max-w-5xl mx-auto px-4 sm:px-6 py-10">
+<div class="w-full min-w-0 max-w-5xl mx-auto px-4 sm:px-6 py-10">
 
     {{-- Header --}}
     <div class="flex flex-wrap items-center justify-between gap-4 mb-8">
@@ -67,6 +67,7 @@
                     <input type="hidden" :name="'order[' + idx + ']'" :value="id">
                 </template>
 
+                <div class="overflow-x-auto">
                 <table class="w-full text-sm" aria-label="Tabel kategori fasilitas">
                     <thead>
                         <tr class="bg-[#F8FAFC] border-b border-[#E2E8F0]">
@@ -187,6 +188,7 @@
                         @endforeach
                     </tbody>
                 </table>
+                </div>
 
                 {{-- Tombol simpan urutan --}}
                 <div class="px-4 py-3 border-t border-[#E2E8F0] flex justify-end">
