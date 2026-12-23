@@ -70,4 +70,54 @@ class InputHardeningTest extends TestCase
 
         $this->assertDatabaseHas('users', ['email' => 'baru.pengguna@example.com']);
     }
+
+    public function test_manager_created_user_email_is_stored_in_lowercase(): void
+    {
+        $managerRole = Role::firstOrCreate(['role_name' => Role::FACILITY_MANAGER]);
+        $publicRole = Role::firstOrCreate(['role_name' => Role::PUBLIC]);
+        $manager = User::factory()->create(['role_id' => $managerRole->getKey(), 'account_status' => 'active']);
+
+        $this->actingAs($manager)->post(route('manage.users.store'), [
+            'name' => 'Pengguna Kelola',
+            'email' => ' Kelola.Baru@Example.COM ',
+            'role_id' => $publicRole->getKey(),
+            'account_status' => 'active',
+            'password' => 'Aksesibel-Aman-2026',
+            'password_confirmation' => 'Aksesibel-Aman-2026',
+        ])->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('users', ['email' => 'kelola.baru@example.com']);
+    }
+
+    public function test_email_that_differs_only_in_case_is_rejected_as_duplicate(): void
+    {
+        $managerRole = Role::firstOrCreate(['role_name' => Role::FACILITY_MANAGER]);
+        $publicRole = Role::firstOrCreate(['role_name' => Role::PUBLIC]);
+        $manager = User::factory()->create(['role_id' => $managerRole->getKey(), 'account_status' => 'active']);
+        User::factory()->create(['email' => 'sudah.ada@example.com', 'role_id' => $publicRole->getKey()]);
+
+        $this->actingAs($manager)->post(route('manage.users.store'), [
+            'name' => 'Duplikat',
+            'email' => 'SUDAH.ADA@example.com',
+            'role_id' => $publicRole->getKey(),
+            'account_status' => 'active',
+            'password' => 'Aksesibel-Aman-2026',
+            'password_confirmation' => 'Aksesibel-Aman-2026',
+        ])->assertSessionHasErrors('email');
+
+        $this->assertSame(1, User::where('email', 'sudah.ada@example.com')->count());
+    }
+
+    public function test_profile_update_stores_email_in_lowercase(): void
+    {
+        $publicRole = Role::firstOrCreate(['role_name' => Role::PUBLIC]);
+        $user = User::factory()->create(['role_id' => $publicRole->getKey(), 'account_status' => 'active']);
+
+        $this->actingAs($user)->patch(route('profile.update'), [
+            'name' => $user->name,
+            'email' => '  Profil.Baru@Example.COM',
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSame('profil.baru@example.com', $user->fresh()->email);
+    }
 }
