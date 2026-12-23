@@ -87,7 +87,7 @@
                     </select>
                 </div>
                 @if(request()->filled('region_id'))
-                    <input type="hidden" name="region_id" value="{{ request('region_id') }}" form="facility-filter">
+                    <input type="hidden" name="region_id" value="{{ is_string(request('region_id')) ? request('region_id') : '' }}" form="facility-filter">
                 @endif
                 <fieldset class="grid gap-1.5">
                     <legend class="mb-2 text-sm font-semibold">Sarana yang dibutuhkan</legend>
@@ -296,16 +296,16 @@ function facilityList() {
         reducedMotion: false,
 
         // Filter aktif (tersinkron dengan query string di sisi server)
-        provinceId: @json((string) request('province_id', '')),
-        cityId:     @json((string) request('city_id', '')),
-        districtId: @json((string) request('district_id', '')),
+        provinceId: @json(is_string(request('province_id')) ? request('province_id') : ''),
+        cityId:     @json(is_string(request('city_id')) ? request('city_id') : ''),
+        districtId: @json(is_string(request('district_id')) ? request('district_id') : ''),
         cities:     @json($cities->map(fn ($c) => ['region_id' => $c->region_id, 'name' => $c->name])->values()),
         districts:  @json($districts->map(fn ($d) => ['region_id' => $d->region_id, 'name' => $d->name])->values()),
 
         // Koordinat pengguna (hanya di klien, tidak dikirim/disimpan di server)
-        userLat: @json((string) request('lat', '')),
-        userLng: @json((string) request('lng', '')),
-        sortBy:  @json((string) request('sort', '')),
+        userLat: @json(is_string(request('lat')) ? request('lat') : ''),
+        userLng: @json(is_string(request('lng')) ? request('lng') : ''),
+        sortBy:  @json(is_string(request('sort')) ? request('sort') : ''),
         geoBusy:   false,
         geoStatus: '',
 

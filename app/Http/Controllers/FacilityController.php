@@ -47,7 +47,7 @@ class FacilityController extends Controller
         $facilityFilters = $this->accessibilityFilters($request, $query);
 
         // Pencarian teks — termasuk nama wilayah (provinsi/kota/kecamatan/kelurahan)
-        if ($search = $request->input('q')) {
+        if ($search = $this->textInput($request, 'q')) {
             $regionIds = Region::where('name', 'like', "%{$search}%")->pluck('region_id');
 
             $query->where(function ($q) use ($search, $regionIds) {
@@ -63,24 +63,24 @@ class FacilityController extends Controller
         }
 
         // Filter wilayah berjenjang
-        if ($provinceId = $request->input('province_id')) {
+        if ($provinceId = $this->textInput($request, 'province_id')) {
             $query->where('province_id', $provinceId);
         }
-        if ($cityId = $request->input('city_id')) {
+        if ($cityId = $this->textInput($request, 'city_id')) {
             $query->where('city_region_id', $cityId);
         }
-        if ($districtId = $request->input('district_id')) {
+        if ($districtId = $this->textInput($request, 'district_id')) {
             $query->where('district_id', $districtId);
         }
-        if ($regionId = $request->input('region_id')) {
+        if ($regionId = $this->textInput($request, 'region_id')) {
             $query->where('region_id', $regionId);
         }
 
-        if ($categoryId = $request->input('category_id')) {
+        if ($categoryId = $this->textInput($request, 'category_id')) {
             $query->where('category_id', $categoryId);
         }
 
-        if ($status = $request->input('accessibility_status')) {
+        if ($status = $this->textInput($request, 'accessibility_status')) {
             $query->where('accessibility_status', $status);
         }
 
@@ -111,11 +111,11 @@ class FacilityController extends Controller
 
         // Provinsi, kota, kecamatan untuk filter wilayah publik
         $provinces = Region::where('level', Region::LEVEL_PROVINSI)->orderBy('name')->get();
-        $cities = $request->input('province_id')
-            ? Region::where('level', Region::LEVEL_KOTA_KABUPATEN)->where('parent_id', $request->input('province_id'))->orderBy('name')->get()
+        $cities = $this->textInput($request, 'province_id')
+            ? Region::where('level', Region::LEVEL_KOTA_KABUPATEN)->where('parent_id', $this->textInput($request, 'province_id'))->orderBy('name')->get()
             : collect();
-        $districts = $request->input('city_id')
-            ? Region::where('level', Region::LEVEL_KECAMATAN)->where('parent_id', $request->input('city_id'))->orderBy('name')->get()
+        $districts = $this->textInput($request, 'city_id')
+            ? Region::where('level', Region::LEVEL_KECAMATAN)->where('parent_id', $this->textInput($request, 'city_id'))->orderBy('name')->get()
             : collect();
 
         $accessibilityTypes = AccessibilityType::orderBy('type_name')->get(['accessibility_type_id', 'type_name']);
@@ -140,6 +140,23 @@ class FacilityController extends Controller
         )->count();
 
         return view('facilities.show', compact('facility', 'activeReports'));
+    }
+
+    /**
+     * Ambil nilai query sebagai teks. Nilai berbentuk array (mis. ?q[]=x)
+     * diabaikan agar tidak memicu error 500.
+     */
+    private function textInput(Request $request, string $key): ?string
+    {
+        $value = $request->input($key);
+
+        if (! is_string($value) && ! is_int($value)) {
+            return null;
+        }
+
+        $value = trim((string) $value);
+
+        return $value === '' ? null : $value;
     }
 
     private function publicFacilities(): Builder
@@ -230,7 +247,7 @@ class FacilityController extends Controller
             ->whereNotNull('longitude');
 
         // Bounding box
-        if ($bbox = $request->input('bbox')) {
+        if ($bbox = $this->textInput($request, 'bbox')) {
             [$minLng, $minLat, $maxLng, $maxLat] = array_map('floatval', explode(',', $bbox));
 
             if ($minLat > $maxLat || $minLng > $maxLng) {
@@ -243,7 +260,7 @@ class FacilityController extends Controller
                 ->whereBetween('longitude', [$minLng, $maxLng]);
         }
 
-        if ($search = $request->input('q')) {
+        if ($search = $this->textInput($request, 'q')) {
             $regionIds = Region::where('name', 'like', "%{$search}%")->pluck('region_id');
 
             $query->where(function ($q) use ($search, $regionIds) {
@@ -257,29 +274,29 @@ class FacilityController extends Controller
         }
 
         // Kategori — terima category_id (angka) maupun category (slug)
-        if ($catId = $request->input('category_id')) {
+        if ($catId = $this->textInput($request, 'category_id')) {
             $query->where('category_id', $catId);
-        } elseif ($catSlug = $request->input('category')) {
+        } elseif ($catSlug = $this->textInput($request, 'category')) {
             $query->whereHas('category', fn ($q) => $q->where('slug', $catSlug));
         }
 
         // Status — terima status maupun accessibility_status
-        $status = $request->input('status') ?? $request->input('accessibility_status');
+        $status = $this->textInput($request, 'status') ?? $this->textInput($request, 'accessibility_status');
         if ($status) {
             $query->where('accessibility_status', $status);
         }
 
         // Filter wilayah
-        if ($value = $request->input('province_id')) {
+        if ($value = $this->textInput($request, 'province_id')) {
             $query->where('province_id', $value);
         }
-        if ($value = $request->input('city_id')) {
+        if ($value = $this->textInput($request, 'city_id')) {
             $query->where('city_region_id', $value);
         }
-        if ($value = $request->input('district_id')) {
+        if ($value = $this->textInput($request, 'district_id')) {
             $query->where('district_id', $value);
         }
-        if ($value = $request->input('region_id')) {
+        if ($value = $this->textInput($request, 'region_id')) {
             $query->where('region_id', $value);
         }
 
@@ -322,7 +339,7 @@ class FacilityController extends Controller
     {
         $query = Facility::with(['category', 'kotaWilayah', 'kecamatan', 'kelurahan']);
 
-        if ($search = $request->input('q')) {
+        if ($search = $this->textInput($request, 'q')) {
             $regionIds = Region::where('name', 'like', "%{$search}%")->pluck('region_id');
 
             $query->where(function ($q) use ($search, $regionIds) {
@@ -334,7 +351,7 @@ class FacilityController extends Controller
             });
         }
 
-        if ($status = $request->input('accessibility_status')) {
+        if ($status = $this->textInput($request, 'accessibility_status')) {
             $query->where('accessibility_status', $status);
         }
 

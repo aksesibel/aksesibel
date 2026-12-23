@@ -23,7 +23,7 @@
             class="mb-6 flex gap-3 flex-wrap">
             <div class="flex-1 min-w-[200px]">
                 <label for="q" class="sr-only">Cari nama atau kota</label>
-                <input id="q" type="search" name="q" value="{{ request('q') }}" placeholder="Cari nama atau kota…"
+                <input id="q" type="search" name="q" value="{{ is_string(request('q')) ? request('q') : '' }}" placeholder="Cari nama atau kota…"
                     class="w-full px-3 py-2 rounded-lg border border-[#E2E8F0] text-sm text-[#0F172A] placeholder-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#1D4ED8] min-h-[44px]">
             </div>
             <div>
