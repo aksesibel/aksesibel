@@ -13,6 +13,17 @@ class RegistrationRequest extends FormRequest
         return true;
     }
 
+    /**
+     * Simpan email dalam huruf kecil tanpa spasi agar tidak ada akun ganda
+     * yang hanya berbeda huruf besar/kecil.
+     */
+    protected function prepareForValidation(): void
+    {
+        if (is_string($this->input('email'))) {
+            $this->merge(['email' => mb_strtolower(trim($this->input('email')))]);
+        }
+    }
+
     public function rules(): array
     {
         return [
