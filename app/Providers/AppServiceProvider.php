@@ -41,7 +41,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('manage-supporting-data', fn (User $user): bool => $user->canManageSupportingData());
 
         RateLimiter::for('login', fn (Request $request) => Limit::perMinute(5)
-            ->by(Str::lower((string) $request->input('email')).'|'.$request->ip()));
+            ->by(Str::lower(is_string($email = $request->input('email')) ? $email : '').'|'.$request->ip()));
         RateLimiter::for('registration', fn (Request $request) => Limit::perMinute(5)->by($request->ip()));
     }
 }
