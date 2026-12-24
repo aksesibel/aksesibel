@@ -3,6 +3,7 @@
   "regions": [
     "sin1"
   ],
+  "fluid": false,
   "framework": null,
   "installCommand": "echo lewati: vendor dipasang oleh vercel-php",
   "buildCommand": "echo lewati: aset Vite sudah dibuild lokal",
@@ -10,7 +11,7 @@
     "api/index.php": {
       "runtime": "vercel-php@0.9.0",
       "maxDuration": 30,
-      "excludeFiles": "{tests/**,docs/**,node_modules/**,storage/app/**,storage/logs/**,resources/js/**,resources/css/**}"
+      "excludeFiles": "{tests/**,docs/**,mockup/**,node_modules/**,storage/app/**,public/images/**}"
     }
   },
   "outputDirectory": "public",

@@ -20,5 +20,8 @@
     },
     "dependencies": {
         "alpinejs": "^3.17.5"
+    },
+    "engines": {
+        "node": "22.x"
     }
 }
