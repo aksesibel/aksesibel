@@ -1,0 +1,55 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": [
+    "sin1"
+  ],
+  "framework": null,
+  "installCommand": "echo lewati: vendor dipasang oleh vercel-php",
+  "buildCommand": "echo lewati: aset Vite sudah dibuild lokal",
+  "functions": {
+    "api/index.php": {
+      "runtime": "vercel-php@0.9.0",
+      "maxDuration": 30,
+      "excludeFiles": "{tests/**,docs/**,node_modules/**,storage/app/**,storage/logs/**,resources/js/**,resources/css/**}"
+    }
+  },
+  "outputDirectory": "public",
+  "routes": [
+    {
+      "src": "/build/(.*)",
+      "dest": "/build/$1",
+      "headers": {
+        "Cache-Control": "public, max-age=31536000, immutable"
+      }
+    },
+    {
+      "src": "/(css|images)/(.*)",
+      "dest": "/$1/$2"
+    },
+    {
+      "src": "/(favicon\\.ico|robots\\.txt)",
+      "dest": "/$1"
+    },
+    {
+      "src": "/(.*)",
+      "dest": "/api/index.php"
+    }
+  ],
+  "env": {
+    "APP_ENV": "production",
+    "APP_DEBUG": "false",
+    "APP_CONFIG_CACHE": "/tmp/config.php",
+    "APP_EVENTS_CACHE": "/tmp/events.php",
+    "APP_PACKAGES_CACHE": "/tmp/packages.php",
+    "APP_ROUTES_CACHE": "/tmp/routes.php",
+    "APP_SERVICES_CACHE": "/tmp/services.php",
+    "VIEW_COMPILED_PATH": "/tmp",
+    "LOG_CHANNEL": "stderr",
+    "CACHE_STORE": "database",
+    "SESSION_DRIVER": "database",
+    "QUEUE_CONNECTION": "sync",
+    "FILE_STORAGE": "r2",
+    "TRUST_ALL_PROXIES": "true",
+    "DB_CONNECTION": "mysql"
+  }
+}

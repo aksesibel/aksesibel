@@ -1,5 +1,25 @@
 <?php
 
+/*
+| Cloudflare R2 (kompatibel S3). Aktif bila FILE_STORAGE=r2, misalnya di Vercel
+| yang tidak punya harddisk tetap. Disk "local" dan "public" tetap dipakai kode
+| seperti biasa, hanya tempat simpannya dipindah ke bucket R2 dengan awalan
+| folder private/ dan public/.
+*/
+$r2 = fn (string $root): array => [
+    'driver' => 's3',
+    'key' => env('R2_ACCESS_KEY_ID'),
+    'secret' => env('R2_SECRET_ACCESS_KEY'),
+    'region' => 'auto',
+    'bucket' => env('R2_BUCKET'),
+    'endpoint' => env('R2_ENDPOINT'),
+    'use_path_style_endpoint' => true,
+    'root' => $root,
+    'throw' => false,
+    'report' => false,
+];
+$useR2 = env('FILE_STORAGE') === 'r2';
+
 return [
 
     /*
@@ -30,7 +50,7 @@ return [
 
     'disks' => [
 
-        'local' => [
+        'local' => $useR2 ? $r2('private') : [
             'driver' => 'local',
             'root' => storage_path('app/private'),
             'serve' => false,
@@ -38,7 +58,8 @@ return [
             'report' => false,
         ],
 
-        'public' => [
+        // Pada R2, file publik tetap dilayani lewat rute /storage/{path} (routes/web.php).
+        'public' => $useR2 ? [...$r2('public'), 'url' => rtrim(env('APP_URL', 'http://localhost'), '/').'/storage'] : [
             'driver' => 'local',
             'root' => storage_path('app/public'),
             'url' => rtrim(env('APP_URL', 'http://localhost'), '/').'/storage',
@@ -46,6 +67,8 @@ return [
             'throw' => false,
             'report' => false,
         ],
+
+        'r2' => $r2(''),
 
         's3' => [
             'driver' => 's3',

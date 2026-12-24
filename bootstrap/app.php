@@ -15,6 +15,10 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Vercel meneruskan request lewat proxy HTTPS; tanpa ini URL aset jadi http://.
+        if (env('TRUST_ALL_PROXIES', false)) {
+            $middleware->trustProxies(at: '*');
+        }
         $middleware->web(append: [EnsureActiveAccount::class]);
         $middleware->alias([
             'known-role' => EnsureKnownRole::class,

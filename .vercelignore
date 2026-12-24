@@ -1,0 +1,16 @@
+/node_modules
+/vendor
+/tests
+/docs
+/storage/app/*
+/storage/logs/*
+/storage/framework/cache/*
+/storage/framework/sessions/*
+/storage/framework/views/*
+/public/storage
+/public/hot
+.env
+.env.*
+!.env.example
+*.log
+/aksesibel
