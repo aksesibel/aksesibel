@@ -4,6 +4,7 @@ namespace Tests\Browser;
 
 use App\Models\Report;
 use App\Models\User;
+use App\Models\Verification;
 use App\Models\VerificationHistory;
 use App\Models\VerificationStatus;
 use Laravel\Dusk\Browser;
@@ -15,12 +16,8 @@ use Tests\DuskTestCase;
  * - PBI-11: Kelola Riwayat Verifikasi
  * - PBI-12: Kelola Status Verifikasi
  *
- * Test data requirements:
- * 1. Set DUSK_VERIFIER_EMAIL to an existing user account authorized to access
- *    the verification module.
- * 2. Seed at least one report with status "Menunggu Verifikasi".
- * 3. Seed at least one VerificationHistory record linked to a report.
- * 4. Seed VerificationStatus records, including "Terverifikasi" and "Ditolak".
+ * Data uji (laporan, riwayat verifikasi, akun Admin) dibuat di setUp().
+ * DUSK_VERIFIER_EMAIL opsional untuk memakai akun verifikator lain.
  *
  * Run:
  * php artisan dusk tests/Browser/VerificationWorkflowTest.php
@@ -31,14 +28,28 @@ class VerificationWorkflowTest extends DuskTestCase
     {
         parent::setUp();
 
-        $waitingStatus = VerificationStatus::where('status_name', 'Menunggu Verifikasi')
-            ->first();
-
-        $report = Report::where('report_number', 'DUSK-VERIFY-001')->first();
-
-        if ($waitingStatus !== null && $report !== null) {
-            $report->update(['status_id' => $waitingStatus->getKey()]);
-        }
+        // Data uji dibuat sendiri karena database Dusk dikosongkan setiap tes:
+        // satu laporan yang sudah punya riwayat verifikasi, lalu satu laporan
+        // terbaru yang masih menunggu verifikasi.
+        $verified = $this->makeReport('Terverifikasi', title: 'Laporan dengan riwayat verifikasi');
+        $verification = Verification::create([
+            'report_id' => $verified->getKey(),
+            'verifier_id' => $this->admin->getKey(),
+            'verification_result' => 'Terverifikasi',
+            'notes' => 'Laporan sesuai dengan bukti.',
+            'verified_at' => now(),
+        ]);
+        VerificationHistory::create([
+            'verification_id' => $verification->getKey(),
+            'actor_id' => $this->admin->getKey(),
+            'previous_status_id' => $this->statusId('Menunggu Verifikasi'),
+            'new_status_id' => $this->statusId('Terverifikasi'),
+            'notes' => 'Laporan sesuai dengan bukti.',
+            'changed_at' => now(),
+        ]);
+        $this->travel(1)->minutes();
+        $this->makeReport('Menunggu Verifikasi', title: 'Laporan menunggu verifikasi');
+        $this->travelBack();
     }
 
     /**
@@ -123,9 +134,9 @@ class VerificationWorkflowTest extends DuskTestCase
                 ->assertSee('Nama verifikator');
 
             // Cari riwayat berdasarkan nomor laporan.
-            $browser->type('search', $report->report_number)
-                ->press('Filter')
-                ->assertSee($report->report_number);
+            $browser->type('search', $report->report_number);
+            $browser->waitForReload(fn (Browser $browser): Browser => $browser->press('Filter'));
+            $browser->assertSee($report->report_number);
 
             // Buka detail riwayat yang dipilih.
             $browser->visit(route('verifikasi.riwayat', [
@@ -205,14 +216,9 @@ class VerificationWorkflowTest extends DuskTestCase
      */
     private function loginAsVerifier(callable $callback): void
     {
+        // Pakai akun dari DUSK_VERIFIER_EMAIL bila diisi, selain itu akun Admin uji.
         $email = env('DUSK_VERIFIER_EMAIL');
-
-        $this->assertNotEmpty(
-            $email,
-            'Set DUSK_VERIFIER_EMAIL pada environment testing ke email akun verifikator.'
-        );
-
-        $verifier = User::where('email', $email)->firstOrFail();
+        $verifier = $email ? User::where('email', $email)->firstOrFail() : $this->admin;
 
         $this->browse(function (Browser $browser) use ($verifier, $callback): void {
             $browser->loginAs($verifier)
