@@ -14,7 +14,9 @@ class ExampleTest extends DuskTestCase
     {
         $this->browse(function (Browser $browser) {
             $browser->visit('/')
-                ->waitForText('Kenali aksesnya.');
+                ->waitForText('Kenali aksesnya.')
+                ->assertSee('Kenali aksesnya.')
+                ->assertTitleContains('Aksesibel');
         });
     }
 }
