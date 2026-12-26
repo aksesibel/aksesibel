@@ -35,7 +35,7 @@
                 @if($detail->evidences->isNotEmpty())
                     <ul class="flex flex-wrap gap-2" aria-label="Bukti laporan">
                         @foreach($detail->evidences as $evidence)
-                            <li><a class="button-secondary !min-h-9 !px-3 !py-1.5" href="{{ asset('storage/'.$evidence->file_path) }}" target="_blank" rel="noopener">Lihat bukti {{ $loop->iteration }}</a></li>
+                            <li><a class="button-secondary !min-h-9 !px-3 !py-1.5" href="{{ $evidence->url() }}" target="_blank" rel="noopener">Lihat bukti {{ $loop->iteration }}</a></li>
                         @endforeach
                     </ul>
                 @endif

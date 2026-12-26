@@ -80,7 +80,7 @@ class ReportSubmissionRejectionTest extends TestCase
 
     public function test_failed_save_removes_uploaded_evidence(): void
     {
-        Storage::fake('public');
+        Storage::fake('local');
         [$reporter, $payload] = $this->validSubmission();
         ReportEvidence::creating(function (): void {
             throw new RuntimeException('Simulasi gagal simpan bukti.');
@@ -89,7 +89,7 @@ class ReportSubmissionRejectionTest extends TestCase
         $this->assertRejected($reporter, $payload + ['evidences' => [UploadedFile::fake()->image('ramp.jpg')]], [
             'submission' => 'Laporan gagal disimpan. Silakan coba kembali.',
         ]);
-        $this->assertSame([], Storage::disk('public')->allFiles());
+        $this->assertSame([], Storage::disk('local')->allFiles());
     }
 
     private function createReporter(): User

@@ -103,7 +103,7 @@
                     <details class="text-sm">
                         <summary class="cursor-pointer font-semibold text-primary">Bukti dari pelapor</summary>
                         @foreach($assignmentReport->evidences as $evidence)
-                            <a href="{{ asset('storage/'.$evidence->file_path) }}" class="mt-2 block break-all" target="_blank" rel="noopener">{{ basename($evidence->file_path) }}</a>
+                            <a href="{{ $evidence->url() }}" class="mt-2 block break-all" target="_blank" rel="noopener">{{ basename($evidence->file_path) }}</a>
                         @endforeach
                     </details>
                 @endif

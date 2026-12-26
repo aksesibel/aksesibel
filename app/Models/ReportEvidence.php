@@ -10,7 +10,11 @@ use RuntimeException;
 
 class ReportEvidence extends Model
 {
-    public const STORAGE_DISK = 'public';
+    /** Foto bukti laporan bersifat privat: hanya dibuka lewat route berizin. */
+    public const STORAGE_DISK = 'local';
+
+    /** Disk lama; file di sini dipindah ke disk privat saat pertama kali dibuka. */
+    public const LEGACY_DISK = 'public';
 
     public const STORAGE_DIRECTORY = 'report-evidences';
 
@@ -35,7 +39,7 @@ class ReportEvidence extends Model
     }
 
     /**
-     * Simpan daftar file bukti ke disk publik dan catat ke database.
+     * Simpan daftar file bukti ke disk privat dan catat ke database.
      *
      * @param  array<int, UploadedFile>  $files
      * @param  array<int, string>  $storedFiles
@@ -70,5 +74,38 @@ class ReportEvidence extends Model
         if (count($paths) > 0) {
             Storage::disk(self::STORAGE_DISK)->delete($paths);
         }
+    }
+
+    /** URL berizin untuk menampilkan foto bukti. */
+    public function url(): string
+    {
+        return route('reports.evidence', [$this->report_id, $this->evidence_id]);
+    }
+
+    /**
+     * Pastikan file ada di disk privat. File lama di disk publik dipindah dulu
+     * agar tidak lagi bisa dibuka lewat /storage tanpa login.
+     */
+    public function ensurePrivateCopy(): bool
+    {
+        $private = Storage::disk(self::STORAGE_DISK);
+
+        if ($private->exists($this->file_path)) {
+            return true;
+        }
+
+        $legacy = Storage::disk(self::LEGACY_DISK);
+
+        if (! $legacy->exists($this->file_path)) {
+            return false;
+        }
+
+        if (! $private->put($this->file_path, $legacy->get($this->file_path))) {
+            return false;
+        }
+
+        $legacy->delete($this->file_path);
+
+        return true;
     }
 }

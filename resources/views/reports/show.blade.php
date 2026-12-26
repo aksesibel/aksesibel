@@ -77,8 +77,8 @@
     @else
         <div class="mt-4 grid gap-4 sm:grid-cols-3">
             @foreach($report->evidences as $evidence)
-                <a href="{{ asset('storage/' . $evidence->file_path) }}" target="_blank">
-                    <img src="{{ asset('storage/' . $evidence->file_path) }}" alt="Bukti laporan" class="h-auto max-w-full rounded-lg border border-slate-300">
+                <a href="{{ $evidence->url() }}" target="_blank">
+                    <img src="{{ $evidence->url() }}" alt="Bukti laporan" class="h-auto max-w-full rounded-lg border border-slate-300">
                 </a>
             @endforeach
         </div>

@@ -31,7 +31,7 @@ class ReportSubmission
                 ]);
 
                 foreach ($evidences as $file) {
-                    $path = $file->store('report-evidences', 'public');
+                    $path = $file->store(ReportEvidence::STORAGE_DIRECTORY, ReportEvidence::STORAGE_DISK);
 
                     if (! $path) {
                         throw new \RuntimeException('Gagal menyimpan file bukti.');
@@ -51,7 +51,7 @@ class ReportSubmission
             });
         } catch (\Throwable $e) {
             if (count($storedFiles)) {
-                Storage::disk('public')->delete($storedFiles);
+                Storage::disk(ReportEvidence::STORAGE_DISK)->delete($storedFiles);
             }
 
             throw $e;

@@ -15,6 +15,7 @@ use App\Http\Controllers\IssueCategoryController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RegionController;
 use App\Http\Controllers\ReportController;
+use App\Http\Controllers\ReportEvidenceController;
 use App\Http\Controllers\ReportingPeriodController;
 use App\Http\Controllers\StatisticsController;
 use App\Http\Controllers\UserController;
@@ -131,6 +132,11 @@ Route::prefix('reports')->name('reports.')->controller(ReportController::class)-
     Route::get('/{report}', 'show')->name('show');
 });
 
+// Foto bukti laporan bersifat privat (lihat Report::canBeViewedBy).
+Route::get('/reports/{report}/bukti/{evidence}', [ReportEvidenceController::class, 'show'])
+    ->middleware('auth')
+    ->name('reports.evidence');
+
 Route::prefix('verifikasi')->name('verifikasi.')->middleware(['auth', 'role:Admin'])->group(function (): void {
     Route::get('/antrean', [VerificationController::class, 'antrean'])
         ->name('antrean');
@@ -189,7 +195,9 @@ Route::middleware(['auth', 'role:Admin,Pengelola Fasilitas,Petugas Tindak Lanjut
 Route::get('/storage/{path}', function (string $path) {
     $normalized = ltrim(str_replace('\\', '/', $path), '/');
 
-    if ($normalized === '' || str_contains($normalized, '..') || str_starts_with(basename($normalized), '.')) {
+    // Foto bukti laporan tidak boleh dibuka lewat jalur publik.
+    if ($normalized === '' || str_contains($normalized, '..') || str_starts_with(basename($normalized), '.')
+        || str_starts_with($normalized, 'report-evidences/')) {
         abort(404);
     }
 

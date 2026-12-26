@@ -80,10 +80,10 @@
                     <div class="grid grid-cols-1 min-w-0 gap-3">
                         @forelse($selected->evidences as $evidence)
                             <figure class="grid grid-cols-1 min-w-0 gap-2">
-                                <img src="{{ asset('storage/'.$evidence->file_path) }}" alt="Foto bukti {{ $loop->iteration }} untuk {{ $selected->report_number }}" class="aspect-[3.2] w-full rounded-lg object-cover" loading="lazy">
+                                <img src="{{ $evidence->url() }}" alt="Foto bukti {{ $loop->iteration }} untuk {{ $selected->report_number }}" class="aspect-[3.2] w-full rounded-lg object-cover" loading="lazy">
                                 <figcaption class="flex min-w-0 flex-wrap items-center justify-between gap-2">
                                     <span class="min-w-0 break-all text-xs text-slate-600">{{ basename($evidence->file_path) }}@if($evidence->uploaded_at) · {{ $evidence->uploaded_at->translatedFormat('j M Y') }}@endif</span>
-                                    <a class="button-secondary !min-h-9" href="{{ asset('storage/'.$evidence->file_path) }}" target="_blank" rel="noopener">Perbesar foto <span class="sr-only">bukti {{ $loop->iteration }}</span></a>
+                                    <a class="button-secondary !min-h-9" href="{{ $evidence->url() }}" target="_blank" rel="noopener">Perbesar foto <span class="sr-only">bukti {{ $loop->iteration }}</span></a>
                                 </figcaption>
                             </figure>
                         @empty

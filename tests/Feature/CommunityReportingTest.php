@@ -22,7 +22,7 @@ class CommunityReportingTest extends TestCase
 
     public function test_reporter_can_submit_a_report_with_an_accessibility_item_and_photo(): void
     {
-        Storage::fake('public');
+        Storage::fake('local');
         $reporter = $this->createReporter();
         $period = $this->createCurrentPeriod();
         $facility = $this->makeFacility();
@@ -63,7 +63,7 @@ class CommunityReportingTest extends TestCase
             'status_id' => $status->getKey(),
             'facility_accessibility_id' => $item->getKey(),
         ]);
-        Storage::disk('public')->assertExists($report->evidences()->sole()->file_path);
+        Storage::disk('local')->assertExists($report->evidences()->sole()->file_path);
         $this->get(route('reports.show', $report))->assertOk()->assertSee('Pintu timur');
     }
 
@@ -120,12 +120,12 @@ class CommunityReportingTest extends TestCase
             ->assertDontSee('LAP-BEDA-JUDUL');
     }
 
-    public function test_public_storage_fallback_serves_uploaded_evidence_and_blocks_traversal(): void
+    public function test_public_storage_fallback_serves_public_files_and_blocks_traversal(): void
     {
         Storage::fake('public');
-        Storage::disk('public')->put('report-evidences/bukti.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='));
+        Storage::disk('public')->put('facility-accessibilities/foto.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='));
 
-        $this->get('/storage/report-evidences/bukti.png')->assertOk();
+        $this->get('/storage/facility-accessibilities/foto.png')->assertOk();
         $this->get('/storage/.gitignore')->assertNotFound();
         $this->get('/storage/../.env')->assertNotFound();
     }

@@ -73,6 +73,28 @@ class Report extends Model
             });
     }
 
+    /** Pelapor, Admin, Pengelola Fasilitas, dan petugas yang ditugaskan boleh melihat bukti laporan. */
+    public function canBeViewedBy(?User $user): bool
+    {
+        if (! $user || $user->account_status !== 'active') {
+            return false;
+        }
+
+        if ((int) $this->user_id === (int) $user->getKey()) {
+            return true;
+        }
+
+        $user->loadMissing('role');
+        $roleName = $user->role?->role_name;
+
+        if (in_array($roleName, [Role::ADMIN, Role::FACILITY_MANAGER], true)) {
+            return true;
+        }
+
+        return $roleName === Role::FOLLOW_UP_OFFICER
+            && $this->followUpAssignments()->where('assigned_to', $user->getKey())->exists();
+    }
+
     public function facilityAccessibility(): BelongsTo
     {
         return $this->belongsTo(

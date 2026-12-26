@@ -117,8 +117,8 @@
                     @if($detailReport?->evidences->isNotEmpty())
                         <div class="grid w-full shrink-0 gap-2 sm:w-48">
                             @foreach($detailReport->evidences as $evidence)
-                                <a href="{{ asset('storage/'.$evidence->file_path) }}" target="_blank" rel="noopener">
-                                    <img src="{{ asset('storage/'.$evidence->file_path) }}" alt="Bukti foto {{ $detailReport->report_number }}" class="aspect-[1.55] w-full rounded-lg object-cover" loading="lazy">
+                                <a href="{{ $evidence->url() }}" target="_blank" rel="noopener">
+                                    <img src="{{ $evidence->url() }}" alt="Bukti foto {{ $detailReport->report_number }}" class="aspect-[1.55] w-full rounded-lg object-cover" loading="lazy">
                                 </a>
                             @endforeach
                         </div>
