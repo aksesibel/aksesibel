@@ -28,4 +28,21 @@ class FacilityDetailDisplayTest extends TestCase
             ->assertSee('mt-0.5 shrink-0 text-amber-700', false)
             ->assertDontSee('mt-0.5 shrink-0 text-emerald-700', false);
     }
+
+    public function test_kartu_fasilitas_tidak_mengulang_nama_kelurahan_yang_ada_di_alamat(): void
+    {
+        $chain = $this->makeRegionChain();
+        $chain['village']->update(['name' => 'Cideng']);
+        $this->makeFacility([
+            'name' => 'RSUD Uji',
+            'address' => 'Jl. Kyai Caringin No.7, Cideng',
+            'region_id' => $chain['village']->region_id,
+            'city_region_id' => $chain['city']->region_id,
+        ]);
+
+        $this->get(route('facilities.index'))
+            ->assertOk()
+            ->assertSee('Jl. Kyai Caringin No.7, Cideng, Kota Uji')
+            ->assertDontSee('Cideng, Cideng');
+    }
 }

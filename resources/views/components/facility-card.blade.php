@@ -1,7 +1,12 @@
 @props(['facility', 'distanceKm' => null, 'horizontal' => false])
 
 @php
-    $region = implode(', ', array_filter([$facility->kelurahan?->name, $facility->kotaWilayah?->name])) ?: $facility->city;
+    // Lewati nama wilayah yang sudah tertulis di alamat agar tidak muncul dua kali (mis. "Cideng, Cideng").
+    $address = mb_strtolower((string) $facility->address);
+    $region = implode(', ', array_filter(
+        [$facility->kelurahan?->name, $facility->kotaWilayah?->name ?? $facility->city],
+        fn ($name) => filled($name) && ! str_contains($address, mb_strtolower($name)),
+    ));
 @endphp
 
 <article @class([
