@@ -133,7 +133,7 @@ class FacilitySeeder extends Seeder
                 'address' => 'Jl. Jatinegara Barat No.1, Kampung Melayu',
                 'city' => 'Jakarta',
                 'postal_code' => '13330',
-                'kelurahan_code' => null,
+                'kelurahan_code' => '31.75.01.1002',  // Kampung Melayu
                 'kecamatan_code' => '31.75.01',  // Jatinegara
                 'kota_code' => '31.75',
                 'provinsi_code' => '31',

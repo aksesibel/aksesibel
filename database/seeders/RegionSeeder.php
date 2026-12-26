@@ -57,6 +57,7 @@ class RegionSeeder extends Seeder
         $pasar2      = $this->upsert('31.75.07', 'Pasar Rebo',   'KECAMATAN', $jaktim);
         $ciracas     = $this->upsert('31.75.08', 'Ciracas',      'KECAMATAN', $jaktim);
         $cipayung    = $this->upsert('31.75.09', 'Cipayung',     'KECAMATAN', $jaktim);
+        $makasar     = $this->upsert('31.75.10', 'Makasar',      'KECAMATAN', $jaktim);
 
         // ---- 4. Kelurahan Kec. Menteng ----
         $this->upsert('31.71.01.1001', 'Menteng',         'KELURAHAN', $menteng);
@@ -91,6 +92,23 @@ class RegionSeeder extends Seeder
         $this->upsert('31.74.01.1006', 'Guntur',          'KELURAHAN', $setiabudi);
         $this->upsert('31.74.01.1007', 'Pasar Manggis',   'KELURAHAN', $setiabudi);
         $this->upsert('31.74.01.1008', 'Menteng Atas',    'KELURAHAN', $setiabudi);
+
+        // ---- 4e. Kelurahan Kec. Jatinegara ----
+        $this->upsert('31.75.01.1001', 'Bali Mester',            'KELURAHAN', $kampMelayu);
+        $this->upsert('31.75.01.1002', 'Kampung Melayu',         'KELURAHAN', $kampMelayu);
+        $this->upsert('31.75.01.1003', 'Bidara Cina',            'KELURAHAN', $kampMelayu);
+        $this->upsert('31.75.01.1004', 'Cipinang Cempedak',      'KELURAHAN', $kampMelayu);
+        $this->upsert('31.75.01.1005', 'Rawa Bunga',             'KELURAHAN', $kampMelayu);
+        $this->upsert('31.75.01.1006', 'Cipinang Besar Utara',   'KELURAHAN', $kampMelayu);
+        $this->upsert('31.75.01.1007', 'Cipinang Besar Selatan', 'KELURAHAN', $kampMelayu);
+        $this->upsert('31.75.01.1008', 'Cipinang Muara',         'KELURAHAN', $kampMelayu);
+
+        // ---- 4f. Kelurahan Kec. Makasar ----
+        $this->upsert('31.75.10.1001', 'Pinang Ranti',           'KELURAHAN', $makasar);
+        $this->upsert('31.75.10.1002', 'Makasar',                'KELURAHAN', $makasar);
+        $this->upsert('31.75.10.1003', 'Halim Perdana Kusuma',   'KELURAHAN', $makasar);
+        $this->upsert('31.75.10.1004', 'Cipinang Melayu',        'KELURAHAN', $makasar);
+        $this->upsert('31.75.10.1005', 'Kebon Pala',             'KELURAHAN', $makasar);
     }
 
     /**
