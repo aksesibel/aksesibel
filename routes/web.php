@@ -49,6 +49,7 @@ Route::middleware('guest')->group(function (): void {
     Route::post('/login', [AuthController::class, 'authenticate'])->middleware('throttle:login')->name('login.store');
     Route::get('/register', [AuthController::class, 'register'])->name('register');
     Route::post('/register', [AuthController::class, 'store'])->middleware('throttle:registration')->name('register.store');
+    Route::view('/lupa-password', 'auth.lupa-password')->name('password.help');
 });
 
 Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
