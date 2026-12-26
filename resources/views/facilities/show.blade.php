@@ -69,10 +69,16 @@
                                     filled($condition) => \App\Models\FacilityAccessibility::CONDITION_LABELS[$condition] ?? 'Belum diperiksa',
                                     default => 'Belum diperiksa',
                                 };
+                                [$icon, $iconClass] = match (true) {
+                                    $label === 'Berfungsi' => ['check', 'text-emerald-700'],
+                                    str_starts_with($label, 'Rusak') => ['tool', 'text-amber-700'],
+                                    $label === 'Belum tersedia' => ['close', 'text-slate-500'],
+                                    default => ['info', 'text-slate-500'],
+                                };
                             @endphp
                             <li class="flex items-start justify-between gap-3 py-4">
                                 <div class="flex min-w-0 items-start gap-3">
-                                    <x-icon name="check" :size="19" class="mt-0.5 text-primary" />
+                                    <x-icon :name="$icon" :size="19" :class="'mt-0.5 shrink-0 '.$iconClass" />
                                     <div>
                                         <p class="font-semibold">{{ $item->accessibilityType?->type_name ?? 'Sarana' }}</p>
                                         @if($item->location_description)<p class="mt-1 text-sm text-slate-600">{{ $item->location_description }}</p>@endif
