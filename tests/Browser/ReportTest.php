@@ -2,6 +2,7 @@
 
 namespace Tests\Browser;
 
+use App\Models\IssueCategory;
 use App\Models\Report;
 use App\Models\ReportingPeriod;
 use Laravel\Dusk\Browser;
@@ -22,7 +23,7 @@ class ReportTest extends DuskTestCase
             $browser->loginAs($this->citizen)
                 ->visit('/reports/create')
                 ->select('facility_id', (string) $this->facility()->getKey())
-                ->select('issue_category_id')
+                ->select('issue_category_id', (string) IssueCategory::firstOrFail()->getKey())
                 ->value('#incident_date', now()->toDateString())
                 ->type('report_title', 'Jalur pemandu terhalang')
                 ->type('description', 'Jalur pemandu tertutup barang di pintu masuk.')
