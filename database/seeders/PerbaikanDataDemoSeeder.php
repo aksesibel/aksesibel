@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\FacilityAccessibility;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
@@ -23,5 +24,11 @@ class PerbaikanDataDemoSeeder extends Seeder
                 ->whereNull('region_id')
                 ->update(['region_id' => $kampungMelayu]);
         }
+
+        // F-08: sarana yang tidak tersedia tidak punya kondisi fisik.
+        DB::table('facility_accessibilities')
+            ->where('availability_status', FacilityAccessibility::AVAILABILITY_UNAVAILABLE)
+            ->whereNotNull('condition_status')
+            ->update(['condition_status' => null]);
     }
 }

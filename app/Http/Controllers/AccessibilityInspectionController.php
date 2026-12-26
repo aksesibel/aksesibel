@@ -43,8 +43,11 @@ class AccessibilityInspectionController extends Controller
                 ->orderByDesc('inspection_id')
                 ->first();
 
+            // Sarana yang tidak tersedia tetap tanpa kondisi; riwayat pemeriksaan tetap tersimpan.
             $facilityAccessibility->update([
-                'condition_status' => $latest->condition_result,
+                'condition_status' => $facilityAccessibility->availability_status === FacilityAccessibility::AVAILABILITY_UNAVAILABLE
+                    ? null
+                    : $latest->condition_result,
             ]);
         });
 

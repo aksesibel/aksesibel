@@ -45,4 +45,33 @@ class FacilityAccessibilityEditTest extends TestCase
             'photo_path' => 'facility-accessibilities/ramp.jpg',
         ]);
     }
+
+    public function test_kondisi_dikosongkan_bila_sarana_tidak_tersedia(): void
+    {
+        $role = Role::create(['role_name' => Role::FACILITY_MANAGER]);
+        $manager = User::factory()->create(['role_id' => $role->getKey(), 'account_status' => 'active']);
+        $facility = $this->makeFacility();
+        $type = AccessibilityType::create(['type_name' => 'Toilet Difabel']);
+        $accessibility = FacilityAccessibility::create([
+            'facility_id' => $facility->getKey(),
+            'accessibility_type_id' => $type->getKey(),
+            'availability_status' => FacilityAccessibility::AVAILABILITY_AVAILABLE,
+            'condition_status' => FacilityAccessibility::CONDITION_GOOD,
+        ]);
+
+        $this->actingAs($manager)->put(route('facility-accessibilities.update', $accessibility), [
+            'facility_id' => $facility->getKey(),
+            'accessibility_type_id' => $type->getKey(),
+            'availability_status' => FacilityAccessibility::AVAILABILITY_UNAVAILABLE,
+            'condition_status' => FacilityAccessibility::CONDITION_MAJOR_DAMAGE,
+        ])->assertRedirectToRoute('facility-accessibilities.index');
+        $this->assertNull($accessibility->fresh()->condition_status);
+
+        $this->post(route('facility-accessibilities.inspections.store', $accessibility), [
+            'inspection_date' => now()->toDateString(),
+            'condition_result' => FacilityAccessibility::CONDITION_MAJOR_DAMAGE,
+        ])->assertRedirect();
+        $this->assertNull($accessibility->fresh()->condition_status);
+        $this->assertSame(1, $accessibility->inspections()->count());
+    }
 }

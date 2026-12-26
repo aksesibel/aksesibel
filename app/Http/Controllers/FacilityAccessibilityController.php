@@ -182,6 +182,11 @@ class FacilityAccessibilityController extends Controller
 
         unset($validated['photo']); // 'photo' bukan kolom, yang disimpan 'photo_path'
 
+        // Sarana yang tidak tersedia tidak punya kondisi fisik.
+        if (($validated['availability_status'] ?? null) === FacilityAccessibility::AVAILABILITY_UNAVAILABLE) {
+            $validated['condition_status'] = null;
+        }
+
         return $validated;
     }
 }

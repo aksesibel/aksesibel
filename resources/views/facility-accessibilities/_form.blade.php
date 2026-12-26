@@ -68,6 +68,7 @@
             </option>
         @endforeach
     </select>
+    <small class="text-xs text-slate-600">Bila sarana tidak tersedia, kondisi dikosongkan otomatis.</small>
 
     @error('condition_status')
         <small class="field-error">{{ $message }}</small>
