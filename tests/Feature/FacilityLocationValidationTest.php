@@ -185,4 +185,27 @@ class FacilityLocationValidationTest extends TestCase
             ->assertSee('Geser titik tanpa mouse')
             ->assertSee('-6.2', false);
     }
+
+    public function test_jam_tutup_24_00_ditampilkan_sebagai_23_59_di_form_ubah(): void
+    {
+        $facility = $this->makeFacility([
+            'operating_hours' => json_encode(['senin' => ['open' => '05:00', 'close' => '24:00']]),
+        ]);
+
+        $this->get(route('admin.facilities.edit', $facility->facility_id))
+            ->assertOk()
+            ->assertSee('value="23:59"', false)
+            ->assertDontSee('value="24:00"', false);
+    }
+
+    public function test_migrasi_mengganti_jam_tutup_24_00_menjadi_23_59(): void
+    {
+        $facility = $this->makeFacility([
+            'operating_hours' => json_encode(['senin' => ['open' => '05:00', 'close' => '24:00']]),
+        ]);
+
+        (require database_path('migrations/2026_12_26_000001_ganti_jam_tutup_24_00_menjadi_23_59.php'))->up();
+
+        $this->assertSame('23:59', json_decode($facility->fresh()->operating_hours, true)['senin']['close']);
+    }
 }

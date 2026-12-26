@@ -160,7 +160,7 @@ class FacilitySeeder extends Seeder
         ]);
         $operatingHoursMRT = json_encode(array_fill_keys(
             ['senin', 'selasa', 'rabu', 'kamis', 'jumat', 'sabtu', 'minggu'],
-            ['open' => '05:00', 'close' => '24:00']
+            ['open' => '05:00', 'close' => '23:59']
         ));
         $operatingHoursTaman = json_encode(array_fill_keys(
             ['senin', 'selasa', 'rabu', 'kamis', 'jumat', 'sabtu', 'minggu'],
