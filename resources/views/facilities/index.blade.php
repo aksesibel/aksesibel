@@ -199,8 +199,8 @@
                      role="application">
                 </div>
 
-                {{-- Kontrol peta: Cari di area ini --}}
-                <div class="absolute top-3 left-3 z-[500] flex flex-wrap gap-2">
+                {{-- Kontrol peta di kanan atas agar tidak tertutup tombol zoom Leaflet (kiri atas) --}}
+                <div class="absolute top-3 right-3 z-[500] flex flex-wrap justify-end gap-2">
                     <button type="button" x-show="areaDirty" x-cloak @click="loadMarkers({ announce: true, fit: false })"
                             class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white border border-[#E2E8F0] shadow text-xs font-semibold text-[#1D4ED8] hover:bg-[#EFF6FF] transition-colors min-h-[44px]">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
