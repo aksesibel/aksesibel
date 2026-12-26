@@ -48,18 +48,7 @@ class FacilityController extends Controller
 
         // Pencarian teks — termasuk nama wilayah (provinsi/kota/kecamatan/kelurahan)
         if ($search = $this->textInput($request, 'q')) {
-            $regionIds = Region::where('name', 'like', "%{$search}%")->pluck('region_id');
-
-            $query->where(function ($q) use ($search, $regionIds) {
-                $q->where('name', 'like', "%{$search}%")
-                    ->orWhere('address', 'like', "%{$search}%")
-                    ->orWhere('city', 'like', "%{$search}%")
-                    ->orWhere('postal_code', 'like', "%{$search}%")
-                    ->orWhereIn('province_id', $regionIds)
-                    ->orWhereIn('city_region_id', $regionIds)
-                    ->orWhereIn('district_id', $regionIds)
-                    ->orWhereIn('region_id', $regionIds);
-            });
+            $this->applyTextSearch($query, $search, ['name', 'address', 'city', 'postal_code'], ['province_id', 'city_region_id', 'district_id', 'region_id']);
         }
 
         // Filter wilayah berjenjang
@@ -159,6 +148,42 @@ class FacilityController extends Controller
         return $value === '' ? null : $value;
     }
 
+    /** Kata sambung yang diabaikan agar pencarian seperti "taman di Jakarta" tetap menemukan hasil. */
+    private const SEARCH_STOPWORDS = ['di', 'ke', 'dari', 'dan', 'yang', 'dekat', 'sekitar'];
+
+    /**
+     * Cari per kata: setiap kata harus cocok dengan salah satu kolom teks
+     * atau nama wilayah fasilitas.
+     *
+     * @param  list<string>  $columns
+     * @param  list<string>  $regionColumns
+     */
+    private function applyTextSearch(Builder $query, string $search, array $columns, array $regionColumns): void
+    {
+        $terms = array_values(array_filter(
+            preg_split('/\s+/u', mb_strtolower($search)) ?: [],
+            fn (string $term): bool => $term !== '' && ! in_array($term, self::SEARCH_STOPWORDS, true),
+        ));
+
+        if ($terms === []) {
+            $terms = [mb_strtolower(trim($search))];
+        }
+
+        foreach (array_slice($terms, 0, 6) as $term) {
+            $like = '%'.$term.'%';
+            $regionIds = Region::where('name', 'like', $like)->pluck('region_id');
+
+            $query->where(function (Builder $q) use ($like, $regionIds, $columns, $regionColumns): void {
+                foreach ($columns as $column) {
+                    $q->orWhere($column, 'like', $like);
+                }
+                foreach ($regionColumns as $column) {
+                    $q->orWhereIn($column, $regionIds);
+                }
+            });
+        }
+    }
+
     private function publicFacilities(): Builder
     {
         return Facility::with(['category', 'kotaWilayah', 'kecamatan', 'kelurahan'])
@@ -256,16 +281,7 @@ class FacilityController extends Controller
         }
 
         if ($search = $this->textInput($request, 'q')) {
-            $regionIds = Region::where('name', 'like', "%{$search}%")->pluck('region_id');
-
-            $query->where(function ($q) use ($search, $regionIds) {
-                $q->where('name', 'like', "%{$search}%")
-                    ->orWhere('address', 'like', "%{$search}%")
-                    ->orWhereIn('region_id', $regionIds)
-                    ->orWhereIn('district_id', $regionIds)
-                    ->orWhereIn('city_region_id', $regionIds)
-                    ->orWhereIn('province_id', $regionIds);
-            });
+            $this->applyTextSearch($query, $search, ['name', 'address'], ['region_id', 'district_id', 'city_region_id', 'province_id']);
         }
 
         // Kategori — terima category_id (angka) maupun category (slug)
@@ -335,15 +351,7 @@ class FacilityController extends Controller
         $query = Facility::with(['category', 'kotaWilayah', 'kecamatan', 'kelurahan']);
 
         if ($search = $this->textInput($request, 'q')) {
-            $regionIds = Region::where('name', 'like', "%{$search}%")->pluck('region_id');
-
-            $query->where(function ($q) use ($search, $regionIds) {
-                $q->where('name', 'like', "%{$search}%")
-                    ->orWhere('city', 'like', "%{$search}%")
-                    ->orWhereIn('region_id', $regionIds)
-                    ->orWhereIn('city_region_id', $regionIds)
-                    ->orWhereIn('district_id', $regionIds);
-            });
+            $this->applyTextSearch($query, $search, ['name', 'city'], ['region_id', 'city_region_id', 'district_id']);
         }
 
         if ($status = $this->textInput($request, 'accessibility_status')) {
