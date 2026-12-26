@@ -96,7 +96,7 @@
                 <p class="text-sm leading-6 text-slate-700">{{ $assignmentReport->report_title ?: $assignmentReport->description }}</p>
                 <span class="badge w-fit {{ $resultStyle }}">{{ $result !== '' ? $result : 'Hasil verifikasi belum dicatat' }}</span>
                 @if($verification)
-                    <p class="text-xs text-slate-600">Verifikator {{ $verification->verifier?->name ?? '—' }} · {{ $verification->verified_at?->copy()->timezone('Asia/Jakarta')->format('d M Y, H:i') ?? '—' }}@if($verification->verified_at) WIB @endif</p>
+                    <p class="text-xs text-slate-600">Verifikator {{ $verification->verifier?->name ?? '—' }} · {{ $verification->verified_at?->copy()->timezone('Asia/Jakarta')->translatedFormat('d M Y, H:i') ?? '—' }}@if($verification->verified_at) WIB @endif</p>
                     @if($verification->notes)<p class="text-sm text-slate-700">{{ $verification->notes }}</p>@endif
                 @endif
                 @if($assignmentReport->evidences->isNotEmpty())

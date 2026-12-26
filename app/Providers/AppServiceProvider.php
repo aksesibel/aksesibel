@@ -7,6 +7,7 @@ use App\Models\FacilityCategory;
 use App\Models\Region;
 use App\Models\Role;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -21,6 +22,9 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Nama bulan dan teks relatif (mis. "1 hari yang lalu") mengikuti bahasa aplikasi.
+        Carbon::setLocale(config('app.locale'));
+
         // Facility — primary key facility_id
         Route::bind('facility', function ($value) {
             return Facility::where('facility_id', $value)->firstOrFail();

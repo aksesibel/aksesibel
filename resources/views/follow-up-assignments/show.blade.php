@@ -26,7 +26,7 @@
                     Penugasan: {{ $assignment->report?->report_number ?? 'Laporan #' . $assignment->report_id }}
                 </h1>
                 <p class="mt-1 text-sm text-gray-600">
-                    Ditugaskan pada {{ $assignment->assigned_at ? $assignment->assigned_at->format('d F Y, H:i') : '-' }} WIB
+                    Ditugaskan pada {{ $assignment->assigned_at ? $assignment->assigned_at->translatedFormat('d F Y, H:i') : '-' }} WIB
                 </p>
             </div>
             <div class="mt-4 sm:mt-0 flex items-center space-x-3">
@@ -71,7 +71,7 @@
                         <div>
                             <dt class="text-xs font-medium text-gray-500 uppercase tracking-wider">Tanggal & Waktu Penugasan</dt>
                             <dd class="mt-1 text-gray-900">
-                                {{ $assignment->assigned_at ? $assignment->assigned_at->format('d F Y, H:i') : '-' }} WIB
+                                {{ $assignment->assigned_at ? $assignment->assigned_at->translatedFormat('d F Y, H:i') : '-' }} WIB
                             </dd>
                         </div>
 
@@ -80,7 +80,7 @@
                             <dd class="mt-1 text-gray-900">
                                 @if ($assignment->due_date)
                                     <span class="{{ $assignment->due_date->isPast() ? 'text-red-600 font-semibold' : 'font-medium' }}">
-                                        {{ $assignment->due_date->format('d F Y') }}
+                                        {{ $assignment->due_date->translatedFormat('d F Y') }}
                                         @if ($assignment->due_date->isPast())
                                             <span class="text-xs text-red-500 block font-normal">(Tenggat telah lewat)</span>
                                         @endif

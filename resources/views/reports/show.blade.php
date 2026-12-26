@@ -17,7 +17,7 @@
     <div class="mb-5 flex flex-wrap items-start justify-between gap-3">
         <div class="min-w-0">
             <h2 id="report-summary">{{ $report->report_title ?? $report->report_number }}</h2>
-            <p class="text-sm text-slate-600">Dibuat {{ $report->created_at?->format('d M Y H:i') ?? '-' }}</p>
+            <p class="text-sm text-slate-600">Dibuat {{ $report->created_at?->translatedFormat('d M Y H:i') ?? '-' }}</p>
         </div>
         <x-verification-status-badge :status="$report->status?->status_name" />
     </div>
@@ -40,7 +40,7 @@
         </div>
         <div>
             <dt class="text-sm text-slate-600">Tanggal Kejadian</dt>
-            <dd class="font-semibold">{{ $report->incident_date?->format('d M Y') ?? '-' }}</dd>
+            <dd class="font-semibold">{{ $report->incident_date?->translatedFormat('d M Y') ?? '-' }}</dd>
         </div>
         <div>
             <dt class="text-sm text-slate-600">Lokasi Spesifik</dt>
