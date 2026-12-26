@@ -119,7 +119,7 @@ class SupportingDataAccessTest extends TestCase
     /** @return array<string, array{?string}> */
     public static function unknownRoles(): array
     {
-        return ['verifikator' => ['Verifikator'], 'petugas' => ['Petugas Tindak Lanjut'], 'tidak dikenal' => ['Tidak Dikenal'], 'kosong' => [null]];
+        return ['verifikator' => ['Verifikator'], 'tidak dikenal' => ['Tidak Dikenal'], 'kosong' => [null]];
     }
 
     #[DataProvider('unknownRoles')]
@@ -129,6 +129,21 @@ class SupportingDataAccessTest extends TestCase
         $user = User::factory()->create(['role_id' => $role?->getKey(), 'account_status' => 'active']);
 
         $this->actingAs($user)->get(route('account'))->assertForbidden();
+    }
+
+    /** @return array<string, array{string}> */
+    public static function knownRoles(): array
+    {
+        return ['masyarakat' => ['Masyarakat'], 'admin' => ['Admin'], 'pengelola' => ['Pengelola Fasilitas'], 'petugas' => ['Petugas Tindak Lanjut']];
+    }
+
+    #[DataProvider('knownRoles')]
+    public function test_every_known_role_can_open_the_account_page(string $roleName): void
+    {
+        $role = Role::create(['role_name' => $roleName]);
+        $user = User::factory()->create(['role_id' => $role->getKey(), 'account_status' => 'active']);
+
+        $this->actingAs($user)->get(route('account'))->assertOk()->assertSee($user->email);
     }
 
     /** @return array<string, array{?string}> */
