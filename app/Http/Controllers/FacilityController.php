@@ -162,12 +162,7 @@ class FacilityController extends Controller
     private function publicFacilities(): Builder
     {
         return Facility::with(['category', 'kotaWilayah', 'kecamatan', 'kelurahan'])
-            ->withCount([
-                'facilityAccessibilities',
-                'facilityAccessibilities as functional_accessibilities_count' => fn (Builder $items) => $items
-                    ->where('availability_status', FacilityAccessibility::AVAILABILITY_AVAILABLE)
-                    ->where('condition_status', FacilityAccessibility::CONDITION_GOOD),
-            ]);
+            ->withAccessibilityCounts();
     }
 
     /** @return array{sarana?: list<int>, kondisi?: list<string>, pemeriksaan?: string|null} */

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -9,6 +10,17 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Facility extends Model
 {
+    /** Hitung jumlah sarana dan sarana yang berfungsi untuk kartu fasilitas publik. */
+    public function scopeWithAccessibilityCounts(Builder $query): Builder
+    {
+        return $query->withCount([
+            'facilityAccessibilities',
+            'facilityAccessibilities as functional_accessibilities_count' => fn (Builder $items) => $items
+                ->where('availability_status', FacilityAccessibility::AVAILABILITY_AVAILABLE)
+                ->where('condition_status', FacilityAccessibility::CONDITION_GOOD),
+        ]);
+    }
+
     protected $table      = 'facilities';
     protected $primaryKey = 'facility_id';
     public    $timestamps = true;

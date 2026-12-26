@@ -24,7 +24,8 @@ class CategoryController extends Controller
             ->where('is_active', true)
             ->firstOrFail();
 
-        $query = Facility::with('category')
+        $query = Facility::with(['category', 'kotaWilayah', 'kecamatan', 'kelurahan'])
+            ->withAccessibilityCounts()
             ->where('category_id', $category->category_id);
 
         if ($search = request('q')) {
