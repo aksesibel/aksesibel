@@ -209,3 +209,6 @@ Route::get('/storage/{path}', function (string $path) {
 
     return $disk->response($normalized);
 })->where('path', '.*')->name('storage.public');
+
+// Alamat yang tidak dikenal tetap melewati grup web agar halaman 404 mengenali sesi login.
+Route::fallback(fn () => abort(404));
