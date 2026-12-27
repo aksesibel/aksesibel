@@ -75,6 +75,70 @@ class InactiveFacilityTest extends TestCase
             ->assertSee('Halte Tutup');
     }
 
+    public function test_admin_can_deactivate_and_reactivate_a_facility(): void
+    {
+        $this->actingAs($this->userWithRole(Role::ADMIN));
+        $url = route('admin.facilities.update', $this->active);
+
+        foreach (['inactive', 'active'] as $status) {
+            $this->put($url, $this->payload(['facility_status' => $status]))->assertSessionHasNoErrors();
+            $this->assertSame($status, $this->active->fresh()->facility_status);
+        }
+    }
+
+    public function test_admin_can_create_an_inactive_facility(): void
+    {
+        $this->actingAs($this->userWithRole(Role::ADMIN))
+            ->post(route('admin.facilities.store'), $this->payload(['name' => 'Halte Baru', 'facility_status' => 'inactive']))
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('facilities', ['name' => 'Halte Baru', 'facility_status' => 'inactive']);
+    }
+
+    public function test_status_is_kept_when_it_is_not_sent(): void
+    {
+        $this->actingAs($this->userWithRole(Role::ADMIN))
+            ->put(route('admin.facilities.update', $this->inactive), $this->payload())
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('inactive', $this->inactive->fresh()->facility_status);
+    }
+
+    public function test_unknown_or_empty_status_is_rejected(): void
+    {
+        $this->actingAs($this->userWithRole(Role::ADMIN));
+
+        foreach (['tutup', ''] as $status) {
+            $this->put(route('admin.facilities.update', $this->active), $this->payload(['facility_status' => $status]))
+                ->assertSessionHasErrors(['facility_status' => 'Status fasilitas yang dipilih tidak valid.']);
+        }
+    }
+
+    public function test_admin_pages_show_the_facility_status(): void
+    {
+        $this->actingAs($this->userWithRole(Role::ADMIN));
+
+        $this->get(route('admin.facilities.edit', $this->inactive))->assertOk()->assertSee('<option value="inactive" selected>', false);
+        $this->get(route('admin.facilities.create'))->assertOk()->assertSee('<option value="active" selected>', false);
+        $this->get(route('admin.facilities.index', ['q' => 'Halte Tutup']))->assertOk()->assertSee('>Nonaktif<', false);
+        $this->get(route('admin.facilities.index', ['q' => 'Halte Aktif']))->assertOk()->assertDontSee('>Nonaktif<', false);
+    }
+
+    /**
+     * @param  array<string, mixed>  $overrides
+     * @return array<string, mixed>
+     */
+    private function payload(array $overrides = []): array
+    {
+        return $overrides + [
+            'name' => 'Halte Uji',
+            'description' => 'Deskripsi uji status.',
+            'category_id' => $this->active->category_id,
+            'address' => 'Jl. Uji No. 10',
+            'accessibility_status' => Facility::STATUS_AKSES_PENUH,
+        ];
+    }
+
     private function userWithRole(string $name): User
     {
         $role = Role::firstOrCreate(['role_name' => $name]);

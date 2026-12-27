@@ -107,6 +107,9 @@
                                 <tr class="hover:bg-[#F8FAFC] transition-colors">
                                     <td class="px-4 py-3 font-medium text-[#0F172A]">
                                         <span class="line-clamp-1">{{ $facility->name }}</span>
+                                        @if($facility->facility_status === 'inactive')
+                                            <span class="inline-flex mt-1 px-2 py-0.5 rounded-full bg-[#F1F5F9] text-[#475569] text-xs font-semibold">Nonaktif</span>
+                                        @endif
                                     </td>
                                     <td class="px-4 py-3 text-[#475569] hidden md:table-cell">
                                         {{ $facility->category->category_name ?? '–' }}

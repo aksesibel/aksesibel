@@ -48,6 +48,7 @@ class StoreFacilityRequest extends FormRequest
             'phone' => ['nullable', 'string', 'max:30', 'regex:/^\(?(\+62|62|0)([ ().-]*[0-9]){7,13}$/'],
             'email' => ['nullable', 'email', 'max:255'],
             'accessibility_status' => ['required', 'in:AKSES_PENUH,AKSES_SEBAGIAN,BELUM_AKSESIBEL,MENUNGGU_KONFIRMASI'],
+            'facility_status' => ['sometimes', 'required', 'in:active,inactive'],
             'operating_hours' => ['nullable', 'array:'.implode(',', OperatingHours::DAYS)],
             'operating_hours.*' => ['array'],
             'operating_hours.*.type' => ['nullable', 'in:custom,24jam,tutup'],
@@ -127,6 +128,8 @@ class StoreFacilityRequest extends FormRequest
             'operating_hours.*.type.in' => ':attribute tidak valid.',
             'operating_hours.*.*.required_with' => ':attribute wajib diisi.',
             'operating_hours.*.*.date_format' => ':attribute harus berformat JJ:MM, misalnya 08:00.',
+            'facility_status.required' => 'Status fasilitas yang dipilih tidak valid.',
+            'facility_status.in' => 'Status fasilitas yang dipilih tidak valid.',
             'accessibility_status.in' => 'Status aksesibilitas yang dipilih tidak valid.',
         ]);
     }

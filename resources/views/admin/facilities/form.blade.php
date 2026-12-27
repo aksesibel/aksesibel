@@ -107,6 +107,20 @@
                     </select>
                 </div>
 
+                <div>
+                    <label for="facility_status" class="block text-sm font-semibold text-[#0F172A] mb-1.5">Status
+                        Fasilitas <span class="text-[#B91C1C]" aria-hidden="true">*</span></label>
+                    <select id="facility_status" name="facility_status" required aria-describedby="facility-status-help"
+                        class="w-full px-3 py-2.5 rounded-lg border {{ $errors->has('facility_status') ? 'border-[#B91C1C]' : 'border-[#E2E8F0]' }} text-sm text-[#0F172A] bg-white focus:outline-none focus:ring-2 focus:ring-[#1D4ED8] min-h-[44px]">
+                        @foreach(['active' => 'Aktif', 'inactive' => 'Nonaktif'] as $value => $label)
+                            <option value="{{ $value }}" @selected(old('facility_status', $facility->facility_status ?? 'active') === $value)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                    <p id="facility-status-help" class="mt-1 text-xs text-[#475569]">Fasilitas nonaktif tidak tampil di halaman publik dan tidak dapat dilaporkan.</p>
+                    @error('facility_status')
+                    <p role="alert" class="mt-1 text-xs text-[#B91C1C]">{{ $message }}</p>@enderror
+                </div>
+
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                         <label for="phone" class="block text-sm font-semibold text-[#0F172A] mb-1.5">Nomor Telepon <span
