@@ -225,7 +225,7 @@ class FacilityController extends Controller
             return response()->json(['error' => $validator->errors()->first()], 422);
         }
 
-        $query = Facility::with('category')
+        $query = Facility::with(['category', 'kotaWilayah', 'kecamatan'])
             ->whereNotNull('latitude')
             ->whereNotNull('longitude');
 
