@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\ListsPublicFacilities;
 use App\Http\Controllers\Concerns\ReadsTextInput;
 use App\Http\Requests\StoreFacilityRequest;
 use App\Http\Requests\UpdateFacilityRequest;
@@ -21,7 +22,7 @@ use Illuminate\View\View;
 
 class FacilityController extends Controller
 {
-    use ReadsTextInput;
+    use ListsPublicFacilities, ReadsTextInput;
 
     // ---------------------------------------------------------------
     // Halaman Publik
@@ -144,17 +145,6 @@ class FacilityController extends Controller
         )->count();
 
         return view('facilities.show', compact('facility', 'activeReports'));
-    }
-
-    private function publicFacilities(): Builder
-    {
-        return Facility::with(['category', 'kotaWilayah', 'kecamatan', 'kelurahan'])
-            ->withCount([
-                'facilityAccessibilities',
-                'facilityAccessibilities as functional_accessibilities_count' => fn (Builder $items) => $items
-                    ->where('availability_status', FacilityAccessibility::AVAILABILITY_AVAILABLE)
-                    ->where('condition_status', FacilityAccessibility::CONDITION_GOOD),
-            ]);
     }
 
     /** @return array{sarana?: list<int>, kondisi?: list<string>, pemeriksaan?: string|null} */
