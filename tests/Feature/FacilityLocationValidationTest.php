@@ -207,6 +207,45 @@ class FacilityLocationValidationTest extends TestCase
         $this->assertNull(session('coord_warning'));
     }
 
+    public function test_waktu_koordinat_tidak_berubah_jika_titiknya_sama(): void
+    {
+        $facility = $this->makeFacilityWithOldCoordinates();
+
+        foreach ([['latitude' => '-6.2000000', 'longitude' => '106.8'], []] as $coordinates) {
+            $this->put(route('admin.facilities.update', $facility), $this->payload(['name' => 'Nama Baru'] + $coordinates))
+                ->assertSessionHasNoErrors();
+
+            $this->assertSame('2026-01-02', $facility->fresh()->coordinate_updated_at?->toDateString());
+        }
+    }
+
+    public function test_waktu_koordinat_berubah_jika_titiknya_dipindah(): void
+    {
+        $this->freezeSecond();
+        $facility = $this->makeFacilityWithOldCoordinates();
+
+        $this->put(route('admin.facilities.update', $facility), $this->payload(['latitude' => -6.2, 'longitude' => 106.9]))
+            ->assertSessionHasNoErrors();
+
+        $this->assertEquals(now(), $facility->fresh()->coordinate_updated_at);
+    }
+
+    public function test_waktu_koordinat_dikosongkan_jika_titiknya_dihapus(): void
+    {
+        $facility = $this->makeFacilityWithOldCoordinates();
+
+        $this->put(route('admin.facilities.update', $facility), $this->payload(['latitude' => '', 'longitude' => '']))
+            ->assertSessionHasNoErrors();
+
+        $this->assertFalse($facility->fresh()->hasCoordinates());
+        $this->assertNull($facility->fresh()->coordinate_updated_at);
+    }
+
+    private function makeFacilityWithOldCoordinates(): Facility
+    {
+        return $this->makeFacility(['latitude' => -6.2, 'longitude' => 106.8, 'coordinate_updated_at' => '2026-01-02 08:00:00']);
+    }
+
     public function test_halaman_form_tambah_menampilkan_pemilih_lokasi(): void
     {
         $chain = $this->makeRegionChain();
