@@ -141,6 +141,25 @@ class FacilityLocationValidationTest extends TestCase
         $this->assertDatabaseCount('facilities', 1);
     }
 
+    public function test_peringatan_koordinat_tampil_di_daftar_fasilitas_setelah_disimpan(): void
+    {
+        $facility = $this->makeFacility();
+        $outside = $this->payload(['latitude' => 10, 'longitude' => 50]);
+        $warning = 'Koordinat yang dimasukkan berada di luar wilayah Indonesia.';
+
+        $this->followingRedirects()
+            ->post(route('admin.facilities.store'), $outside)
+            ->assertSee('Fasilitas berhasil ditambahkan.')
+            ->assertSee($warning);
+
+        $this->followingRedirects()
+            ->put(route('admin.facilities.update', $facility), $outside)
+            ->assertSee('Fasilitas berhasil diperbarui.')
+            ->assertSee($warning);
+
+        $this->get(route('admin.facilities.index'))->assertOk()->assertDontSee($warning);
+    }
+
     public function test_koordinat_valid_menyimpan_waktu_pembaruan_koordinat(): void
     {
         $this->post(route('admin.facilities.store'), $this->payload([
