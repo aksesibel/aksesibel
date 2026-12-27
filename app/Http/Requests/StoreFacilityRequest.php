@@ -34,7 +34,8 @@ class StoreFacilityRequest extends FormRequest
             'latitude' => ['nullable', 'numeric', 'min:-90', 'max:90', 'required_with:longitude'],
             'longitude' => ['nullable', 'numeric', 'min:-180', 'max:180', 'required_with:latitude'],
             'coordinate_source' => ['nullable', 'in:MANUAL,PIN_PETA,GEOKODING,LOKASI_PERANGKAT'],
-            'phone' => ['nullable', 'regex:/^(\+62|62|0)[0-9]{7,13}$/'],
+            // Spasi, titik, tanda hubung, dan kurung boleh dipakai, mis. (021) 3140050
+            'phone' => ['nullable', 'string', 'max:30', 'regex:/^\(?(\+62|62|0)([ ().-]*[0-9]){7,13}$/'],
             'email' => ['nullable', 'email', 'max:255'],
             'accessibility_status' => ['required', 'in:AKSES_PENUH,AKSES_SEBAGIAN,BELUM_AKSESIBEL,MENUNGGU_KONFIRMASI'],
             'operating_hours' => ['nullable', 'array'],
@@ -68,7 +69,8 @@ class StoreFacilityRequest extends FormRequest
             'longitude.required_with' => 'Longitude wajib diisi jika latitude diisi.',
             'longitude.min' => 'Longitude harus antara -180 dan 180.',
             'longitude.max' => 'Longitude harus antara -180 dan 180.',
-            'phone.regex' => 'Format nomor telepon tidak valid. Contoh: 08123456789.',
+            'phone.regex' => 'Format nomor telepon tidak valid. Contoh: 08123456789 atau (021) 3140050.',
+            'phone.max' => 'Nomor telepon maksimal 30 karakter.',
             'email.email' => 'Format email tidak valid.',
             'accessibility_status.in' => 'Status aksesibilitas yang dipilih tidak valid.',
         ]);

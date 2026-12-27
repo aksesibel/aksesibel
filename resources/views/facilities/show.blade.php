@@ -222,7 +222,7 @@
             <h2 id="contact-h" class="text-sm font-semibold text-[#475569] uppercase tracking-wide mb-2">Kontak</h2>
             <div class="flex flex-col gap-2">
                 @if($facility->phone)
-                    <a href="tel:{{ preg_replace('/\s+/', '', $facility->phone) }}" class="inline-flex items-center gap-2 text-sm text-[#1D4ED8] hover:text-[#1E40AF] transition-colors">
+                    <a href="tel:{{ preg_replace('/[^0-9+]/', '', $facility->phone) }}" class="inline-flex items-center gap-2 text-sm text-[#1D4ED8] hover:text-[#1E40AF] transition-colors">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2A19.79 19.79 0 0 1 2.09 4.17 2 2 0 0 1 4.09 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
                         {{ $facility->phone }}
                     </a>
