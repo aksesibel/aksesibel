@@ -258,6 +258,28 @@ class FacilityLocationValidationTest extends TestCase
         return $this->makeFacility(['latitude' => -6.2, 'longitude' => 106.8, 'coordinate_updated_at' => '2026-01-02 08:00:00']);
     }
 
+    public function test_sumber_koordinat_kosong_disimpan_sebagai_input_manual(): void
+    {
+        foreach ([[], ['latitude' => -6.2, 'longitude' => 106.8]] as $coordinates) {
+            $this->post(route('admin.facilities.store'), $this->payload(['coordinate_source' => ''] + $coordinates))
+                ->assertRedirectToRoute('admin.facilities.index')
+                ->assertSessionHasNoErrors();
+        }
+
+        $this->assertSame(['MANUAL', 'MANUAL'], Facility::pluck('coordinate_source')->all());
+    }
+
+    public function test_sumber_koordinat_kosong_tidak_mengubah_sumber_tersimpan(): void
+    {
+        $facility = $this->makeFacility(['latitude' => -6.2, 'longitude' => 106.8, 'coordinate_source' => 'PIN_PETA']);
+
+        $this->put(route('admin.facilities.update', $facility), $this->payload(['coordinate_source' => '']))
+            ->assertRedirectToRoute('admin.facilities.index')
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('PIN_PETA', $facility->fresh()->coordinate_source);
+    }
+
     public function test_halaman_form_tambah_menampilkan_pemilih_lokasi(): void
     {
         $chain = $this->makeRegionChain();
