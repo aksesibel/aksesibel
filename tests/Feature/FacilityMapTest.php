@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\Concerns\CreatesTestData;
 use Tests\TestCase;
 
@@ -87,6 +88,41 @@ class FacilityMapTest extends TestCase
                 ->assertSee('Balai Warga')
                 ->assertDontSee('Halte Lain');
         }
+    }
+
+    public function test_jumlah_query_tidak_bertambah_mengikuti_jumlah_fasilitas(): void
+    {
+        $chain = $this->makeRegionChain();
+        $attributes = [
+            'category_id' => $this->makeCategory()->category_id,
+            'city_region_id' => $chain['city']->region_id,
+            'district_id' => $chain['district']->region_id,
+            'latitude' => -6.2,
+            'longitude' => 106.8,
+        ];
+
+        $this->makeFacility($attributes);
+        $queriesForOne = $this->countMapQueries(1);
+
+        foreach (range(1, 5) as $ignored) {
+            $this->makeFacility($attributes);
+        }
+
+        $this->assertSame($queriesForOne, $this->countMapQueries(6));
+    }
+
+    private function countMapQueries(int $expectedFeatures): int
+    {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $this->getJson(route('api.facilities.map'))
+            ->assertOk()
+            ->assertJsonCount($expectedFeatures, 'features')
+            ->assertJsonPath('features.0.properties.city', 'Kota Uji')
+            ->assertJsonPath('features.0.properties.district', 'Kecamatan Uji');
+        DB::disableQueryLog();
+
+        return count(DB::getQueryLog());
     }
 
     public function test_jumlah_fitur_dibatasi_dan_meta_truncated_diisi(): void
