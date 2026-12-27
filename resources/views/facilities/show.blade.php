@@ -186,9 +186,9 @@
         </section>
 
         {{-- Jam Operasional --}}
-        @if($facility->operating_hours)
+        @php $hours = \App\Services\OperatingHours::fromJson($facility->operating_hours); @endphp
+        @if(collect($hours)->reject(\App\Services\OperatingHours::isEmpty(...))->isNotEmpty())
         @php
-            $hours   = \App\Services\OperatingHours::fromJson($facility->operating_hours);
             $hariMap = ['senin'=>'Senin','selasa'=>'Selasa','rabu'=>'Rabu','kamis'=>'Kamis','jumat'=>'Jumat','sabtu'=>'Sabtu','minggu'=>'Minggu'];
             $hariIni = strtolower(now()->locale('id')->dayName);
         @endphp
@@ -206,6 +206,7 @@
                                 <td class="px-4 py-2.5 text-[#475569]">
                                     @if(!$d || isset($d['closed'])) <span class="text-[#B91C1C] font-medium">Tutup</span>
                                     @elseif(isset($d['buka_24_jam'])) <span class="text-[#15803D] font-medium">Buka 24 Jam</span>
+                                    @elseif(\App\Services\OperatingHours::isEmpty($d)) <span class="italic">Belum diisi</span>
                                     @else {{ $d['open'] ?? '–' }} – {{ $d['close'] ?? '–' }} @endif
                                 </td>
                             </tr>

@@ -34,6 +34,17 @@ class OperatingHours
     }
 
     /**
+     * Hari tanpa pilihan "Tutup" atau "24 Jam" yang jam buka dan tutupnya kosong.
+     *
+     * @param  array<string, mixed>  $day
+     */
+    public static function isEmpty(array $day): bool
+    {
+        return ! isset($day['closed']) && ! isset($day['buka_24_jam'])
+            && blank($day['open'] ?? null) && blank($day['close'] ?? null);
+    }
+
+    /**
      * @param  array<string, mixed>  $day
      * @return array<string, mixed>
      */
