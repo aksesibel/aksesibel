@@ -201,7 +201,7 @@
 
                 {{-- Kontrol peta: Cari di area ini --}}
                 <div class="absolute top-3 left-3 z-[500] flex flex-wrap gap-2">
-                    <button type="button" x-show="areaDirty" x-cloak @click="loadMarkers({ announce: true, fit: false })"
+                    <button type="button" x-show="areaDirty" x-cloak @click="loadMarkers({ announce: true, fit: false, withinView: true })"
                             class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white border border-[#E2E8F0] shadow text-xs font-semibold text-[#1D4ED8] hover:bg-[#EFF6FF] transition-colors min-h-[44px]">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
                         Cari di area ini
@@ -262,7 +262,7 @@
                     </template>
 
                     <p x-show="!loading && results.length === 0" class="text-sm text-[#94A3B8] px-1 py-4 text-center">
-                        Tidak ada fasilitas berkoordinat pada area ini.
+                        Tidak ada fasilitas berkoordinat yang sesuai.
                     </p>
                 </div>
             </aside>
@@ -427,15 +427,18 @@ function facilityList() {
                     if (marker && marker.getElement()) marker.getElement().focus();
                 });
 
-                this.loadMarkers({ announce: true, fit: true });
+                // Muatan awal mencakup semua hasil filter, bukan hanya area yang sedang tampil
+                this.loadMarkers({ announce: true, fit: !(this.userLat && this.userLng) });
             });
         },
 
-        buildParams() {
+        buildParams(withinView) {
             const params = new URLSearchParams();
-            const b = this.map.getBounds();
 
-            params.set('bbox', [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].map(v => v.toFixed(6)).join(','));
+            if (withinView) {
+                const b = this.map.getBounds();
+                params.set('bbox', [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].map(v => v.toFixed(6)).join(','));
+            }
 
             const activeFilters = new FormData(this.$refs.filterForm);
             for (const [name, value] of activeFilters) {
@@ -447,7 +450,7 @@ function facilityList() {
             return params;
         },
 
-        async loadMarkers({ announce = true, fit = false } = {}) {
+        async loadMarkers({ announce = true, fit = false, withinView = false } = {}) {
             if (!this.map) return;
 
             // Batalkan permintaan sebelumnya
@@ -458,7 +461,7 @@ function facilityList() {
             if (announce) this.mapStatus = 'Memuat penanda…';
 
             try {
-                const resp = await fetch(`/api/fasilitas/peta?${this.buildParams().toString()}`, {
+                const resp = await fetch(`/api/fasilitas/peta?${this.buildParams(withinView).toString()}`, {
                     signal: this.abortController.signal,
                     headers: { 'Accept': 'application/json' },
                 });
@@ -476,7 +479,7 @@ function facilityList() {
 
                 const meta  = data.meta;
                 const extra = meta.truncated ? ` (menampilkan ${meta.returned} dari ${meta.total} — perbesar area untuk hasil lebih spesifik)` : '';
-                this.mapStatus = `${meta.returned} fasilitas ditemukan di area ini${extra}.`;
+                this.mapStatus = `${meta.returned} fasilitas ditemukan${withinView ? ' di area ini' : ' di peta'}${extra}.`;
             } catch (e) {
                 if (e.name === 'AbortError') return; // permintaan lama, abaikan
                 this.mapStatus = 'Gagal memuat penanda. Periksa koneksi internet lalu coba lagi.';
@@ -528,7 +531,7 @@ function facilityList() {
 
             if (fit && features.length) {
                 this.suppressMove = true;
-                this.map.fitBounds(bounds.pad(0.15), { animate: !this.reducedMotion });
+                this.map.fitBounds(bounds.pad(0.15), { animate: !this.reducedMotion, maxZoom: 16 });
                 setTimeout(() => { this.suppressMove = false; }, 400);
             }
         },
