@@ -185,4 +185,60 @@ class FacilityLocationValidationTest extends TestCase
             ->assertSee('Geser titik tanpa mouse')
             ->assertSee('-6.2', false);
     }
+
+    /** Dropdown yang nonaktif di form tidak ikut terkirim oleh browser. */
+    public function test_ganti_provinsi_mengosongkan_wilayah_lama_di_bawahnya(): void
+    {
+        $facility = $this->makeFacilityWithRegions();
+        $newProvince = $this->makeRegion(Region::LEVEL_PROVINSI, 'Provinsi Baru');
+
+        $this->put(route('admin.facilities.update', $facility), $this->payload([
+            'province_id' => $newProvince->region_id,
+            'city_region_id' => '',
+        ]))->assertSessionHasNoErrors();
+
+        $this->assertRegions($facility, [$newProvince->region_id, null, null, null]);
+    }
+
+    public function test_mengosongkan_provinsi_mengosongkan_semua_wilayah(): void
+    {
+        $facility = $this->makeFacilityWithRegions();
+
+        $this->put(route('admin.facilities.update', $facility), $this->payload(['province_id' => '']))
+            ->assertSessionHasNoErrors();
+
+        $this->assertRegions($facility, [null, null, null, null]);
+    }
+
+    public function test_wilayah_tetap_jika_tidak_ikut_dikirim(): void
+    {
+        $facility = $this->makeFacilityWithRegions();
+        $regions = array_values($facility->only(['province_id', 'city_region_id', 'district_id', 'region_id']));
+
+        $this->put(route('admin.facilities.update', $facility), $this->payload())->assertSessionHasNoErrors();
+
+        $this->assertRegions($facility, $regions);
+    }
+
+    private function makeFacilityWithRegions(): Facility
+    {
+        $chain = $this->makeRegionChain();
+
+        return $this->makeFacility([
+            'province_id' => $chain['province']->region_id,
+            'city_region_id' => $chain['city']->region_id,
+            'district_id' => $chain['district']->region_id,
+            'region_id' => $chain['village']->region_id,
+        ]);
+    }
+
+    /** @param list<int|null> $expected provinsi, kota, kecamatan, kelurahan */
+    private function assertRegions(Facility $facility, array $expected): void
+    {
+        $facility->refresh();
+
+        $this->assertSame($expected, [
+            $facility->province_id, $facility->city_region_id, $facility->district_id, $facility->region_id,
+        ]);
+    }
 }
