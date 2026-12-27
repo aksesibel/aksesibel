@@ -79,6 +79,24 @@ class AdminCategoryRequestTest extends TestCase
             ->assertSee('name: '.Js::from($newName), false);
     }
 
+    public function test_empty_sort_order_is_saved_as_zero(): void
+    {
+        $this->actingAsAdmin();
+        $emptyOrder = ['sort_order' => ''];
+
+        $this->post(route('admin.categories.store'), $this->payload('Pasar Uji', 'pasar-uji') + $emptyOrder)
+            ->assertSessionHasNoErrors()
+            ->assertRedirectToRoute('admin.categories.index');
+        $this->assertDatabaseHas('facility_categories', ['slug' => 'pasar-uji', 'sort_order' => 0]);
+
+        $category = $this->makeCategory(['sort_order' => 5]);
+
+        $this->put(route('admin.categories.update', $category), $this->payload($category->category_name, $category->slug) + $emptyOrder)
+            ->assertSessionHasNoErrors()
+            ->assertRedirectToRoute('admin.categories.index');
+        $this->assertSame(0, $category->fresh()->sort_order);
+    }
+
     private function actingAsAdmin(): void
     {
         $role = Role::firstOrCreate(['role_name' => 'Admin']);
