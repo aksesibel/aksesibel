@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\ListsPublicFacilities;
 use App\Http\Controllers\Concerns\ReadsTextInput;
 use App\Http\Requests\StoreCategoryRequest;
 use App\Http\Requests\UpdateCategoryRequest;
@@ -12,7 +13,7 @@ use Illuminate\Support\Facades\DB;
 
 class CategoryController extends Controller
 {
-    use ReadsTextInput;
+    use ListsPublicFacilities, ReadsTextInput;
 
     // ---------------------------------------------------------------
     // Halaman Publik
@@ -27,7 +28,7 @@ class CategoryController extends Controller
             ->where('is_active', true)
             ->firstOrFail();
 
-        $query = Facility::with('category')
+        $query = $this->publicFacilities()
             ->where('category_id', $category->category_id);
 
         if ($search = $this->textInput($request, 'q')) {
