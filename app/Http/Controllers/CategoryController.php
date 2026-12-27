@@ -30,8 +30,8 @@ class CategoryController extends Controller
         if ($search = request('q')) {
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('address', 'like', "%{$search}%")
-                  ->orWhere('city', 'like', "%{$search}%");
+                    ->orWhere('address', 'like', "%{$search}%")
+                    ->orWhere('city', 'like', "%{$search}%");
             });
         }
 
@@ -66,8 +66,9 @@ class CategoryController extends Controller
      */
     public function create()
     {
-        $iconOptions  = FacilityCategory::iconOptions();
-        $nextOrder    = (FacilityCategory::max('sort_order') ?? 0) + 1;
+        $iconOptions = FacilityCategory::iconOptions();
+        $nextOrder = (FacilityCategory::max('sort_order') ?? 0) + 1;
+
         return view('admin.categories.form', compact('iconOptions', 'nextOrder'));
     }
 
@@ -89,6 +90,7 @@ class CategoryController extends Controller
     public function edit(FacilityCategory $category)
     {
         $iconOptions = FacilityCategory::iconOptions();
+
         return view('admin.categories.form', compact('category', 'iconOptions'));
     }
 
@@ -109,7 +111,7 @@ class CategoryController extends Controller
      */
     public function toggleActive(FacilityCategory $category)
     {
-        $category->update(['is_active' => !$category->is_active]);
+        $category->update(['is_active' => ! $category->is_active]);
 
         $label = $category->is_active ? 'diaktifkan' : 'dinonaktifkan';
 
@@ -124,18 +126,24 @@ class CategoryController extends Controller
     public function destroy(Request $request, FacilityCategory $category)
     {
         $facilityCount = $category->facilities()->count();
-        $moveTo        = $request->input('move_to');
+        $moveTo = $request->input('move_to');
 
         if ($facilityCount > 0) {
-            if (!$moveTo) {
+            if (! $moveTo || is_array($moveTo)) {
                 // Kembalikan ke halaman dengan pesan error agar dialog tampil
                 return redirect()
                     ->route('admin.categories.index')
                     ->with('toast_error', "Kategori \"{$category->category_name}\" masih memiliki {$facilityCount} fasilitas. Pindahkan fasilitas terlebih dahulu atau pilih kategori tujuan.");
             }
 
+            if ((int) $moveTo === $category->category_id) {
+                return redirect()
+                    ->route('admin.categories.index')
+                    ->with('toast_error', 'Kategori tujuan harus berbeda dari kategori yang dihapus.');
+            }
+
             $targetCategory = FacilityCategory::find($moveTo);
-            if (!$targetCategory) {
+            if (! $targetCategory) {
                 return redirect()
                     ->route('admin.categories.index')
                     ->with('toast_error', 'Kategori tujuan tidak ditemukan.');
@@ -166,7 +174,7 @@ class CategoryController extends Controller
     public function reorder(Request $request)
     {
         $request->validate([
-            'order'   => ['required', 'array'],
+            'order' => ['required', 'array'],
             'order.*' => ['integer', 'exists:facility_categories,category_id'],
         ]);
 
