@@ -114,6 +114,38 @@ class FacilityLocationValidationTest extends TestCase
         $this->assertDatabaseCount('facilities', 0);
     }
 
+    public function test_provinsi_harus_berupa_wilayah_tingkat_provinsi(): void
+    {
+        $chain = $this->makeRegionChain();
+        $facility = $this->makeFacilityWithRegions();
+        $payload = $this->payload(['province_id' => $chain['village']->region_id]);
+        $error = ['province_id' => 'Provinsi yang dipilih tidak valid.'];
+
+        $this->post(route('admin.facilities.store'), $payload)->assertSessionHasErrors($error);
+        $this->put(route('admin.facilities.update', $facility), $payload)->assertSessionHasErrors($error);
+
+        $this->assertDatabaseCount('facilities', 1);
+        $this->assertNotSame($chain['village']->region_id, $facility->fresh()->province_id);
+    }
+
+    public function test_wilayah_yang_tidak_ada_ditolak(): void
+    {
+        $this->post(route('admin.facilities.store'), $this->payload(['province_id' => 999999]))
+            ->assertSessionHasErrors(['province_id' => 'Provinsi yang dipilih tidak valid.']);
+    }
+
+    public function test_wilayah_berbentuk_array_ditolak_tanpa_merusak_form(): void
+    {
+        $this->from(route('admin.facilities.create'))
+            ->followingRedirects()
+            ->post(route('admin.facilities.store'), $this->payload(['province_id' => ['1'], 'city_region_id' => ['2']]))
+            ->assertOk()
+            ->assertSee('Provinsi yang dipilih tidak valid.')
+            ->assertSee('Kota/Kabupaten yang dipilih tidak valid.');
+
+        $this->assertDatabaseCount('facilities', 0);
+    }
+
     public function test_hierarki_wilayah_konsisten_diterima(): void
     {
         $chain = $this->makeRegionChain();

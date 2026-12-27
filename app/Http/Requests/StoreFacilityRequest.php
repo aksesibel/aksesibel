@@ -8,6 +8,13 @@ use Illuminate\Foundation\Http\FormRequest;
 
 class StoreFacilityRequest extends FormRequest
 {
+    private const REGION_LABELS = [
+        'province_id' => 'Provinsi',
+        'city_region_id' => 'Kota/Kabupaten',
+        'district_id' => 'Kecamatan',
+        'region_id' => 'Kelurahan',
+    ];
+
     public function authorize(): bool
     {
         return true;
@@ -16,8 +23,8 @@ class StoreFacilityRequest extends FormRequest
     public function rules(): array
     {
         $regionRules = array_fill_keys(
-            ['province_id', 'city_region_id', 'district_id', 'region_id'],
-            ['nullable', 'exists:regions,region_id'],
+            array_keys(self::REGION_LABELS),
+            ['bail', 'nullable', 'integer', 'exists:regions,region_id'],
         );
 
         $noteRules = array_fill_keys(
@@ -93,6 +100,11 @@ class StoreFacilityRequest extends FormRequest
             $messages["{$field}.required"] = $text;
         }
 
+        foreach (self::REGION_LABELS as $field => $label) {
+            $messages["{$field}.integer"] = "{$label} yang dipilih tidak valid.";
+            $messages["{$field}.exists"] = "{$label} yang dipilih tidak valid.";
+        }
+
         return array_merge($messages, [
             'name.min' => 'Nama fasilitas minimal 3 karakter.',
             'name.max' => 'Nama fasilitas maksimal 120 karakter.',
@@ -155,9 +167,10 @@ class StoreFacilityRequest extends FormRequest
     private function checkRegionHierarchy($v): void
     {
         $levels = [
-            ['city_region_id', Region::LEVEL_KOTA_KABUPATEN, 'province_id', 'Kota/Kabupaten', 'provinsi'],
-            ['district_id', Region::LEVEL_KECAMATAN, 'city_region_id', 'Kecamatan', 'kota/kabupaten'],
-            ['region_id', Region::LEVEL_KELURAHAN, 'district_id', 'Kelurahan', 'kecamatan'],
+            ['province_id', Region::LEVEL_PROVINSI, null, null],
+            ['city_region_id', Region::LEVEL_KOTA_KABUPATEN, 'province_id', 'provinsi'],
+            ['district_id', Region::LEVEL_KECAMATAN, 'city_region_id', 'kota/kabupaten'],
+            ['region_id', Region::LEVEL_KELURAHAN, 'district_id', 'kecamatan'],
         ];
 
         foreach ($levels as $spec) {
@@ -165,12 +178,13 @@ class StoreFacilityRequest extends FormRequest
         }
     }
 
-    /** @param array{0: string, 1: string, 2: string, 3: string, 4: string} $spec */
+    /** @param array{0: string, 1: string, 2: string|null, 3: string|null} $spec */
     private function validateRegionNode($validator, array $spec): void
     {
-        [$field, $expectedLevel, $parentField, $label, $parentLabel] = $spec;
+        [$field, $expectedLevel, $parentField, $parentLabel] = $spec;
+        $label = self::REGION_LABELS[$field];
         $regionId = $this->input($field);
-        if (! $regionId) {
+        if (! $regionId || $validator->errors()->has($field)) {
             return;
         }
 
@@ -178,6 +192,10 @@ class StoreFacilityRequest extends FormRequest
         if (! $region || $region->level !== $expectedLevel) {
             $validator->errors()->add($field, "{$label} yang dipilih tidak valid.");
 
+            return;
+        }
+
+        if ($parentField === null || $validator->errors()->has($parentField)) {
             return;
         }
 
