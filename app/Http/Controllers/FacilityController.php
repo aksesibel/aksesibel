@@ -438,6 +438,13 @@ class FacilityController extends Controller
 
     public function destroy(Facility $facility)
     {
+        $reportCount = $facility->reports()->count();
+
+        if ($reportCount > 0) {
+            return redirect()->route('admin.facilities.index')
+                ->with('toast_error', "Fasilitas \"{$facility->name}\" tidak dapat dihapus karena memiliki {$reportCount} laporan masyarakat.");
+        }
+
         $facility->delete();
 
         return redirect()->route('admin.facilities.index')
