@@ -220,6 +220,59 @@ class FacilityLocationValidationTest extends TestCase
         $this->assertRegions($facility, $regions);
     }
 
+    public function test_pilihan_wilayah_tetap_ada_setelah_form_tambah_gagal_divalidasi(): void
+    {
+        $chain = $this->makeRegionChain();
+        $regions = $this->regionInput($chain);
+
+        $this->from(route('admin.facilities.create'))
+            ->followingRedirects()
+            ->post(route('admin.facilities.store'), $this->payload(['name' => ''] + $regions))
+            ->assertOk()
+            ->assertViewHas('selectedRegions', $regions)
+            ->assertViewHas('cities', fn ($cities) => $cities->contains($chain['city']))
+            ->assertViewHas('districts', fn ($districts) => $districts->contains($chain['district']))
+            ->assertViewHas('villages', fn ($villages) => $villages->contains($chain['village']));
+    }
+
+    public function test_form_ubah_memakai_wilayah_yang_baru_dipilih_setelah_gagal_divalidasi(): void
+    {
+        $facility = $this->makeFacilityWithRegions();
+        $newProvince = $this->makeRegion(Region::LEVEL_PROVINSI, 'Provinsi Baru');
+        $newCity = $this->makeRegion(Region::LEVEL_KOTA_KABUPATEN, 'Kota Baru', $newProvince->region_id);
+
+        $this->from(route('admin.facilities.edit', $facility))
+            ->followingRedirects()
+            ->put(route('admin.facilities.update', $facility), $this->payload([
+                'name' => '',
+                'province_id' => $newProvince->region_id,
+                'city_region_id' => '',
+            ]))
+            ->assertOk()
+            ->assertViewHas('selectedRegions', [
+                'province_id' => $newProvince->region_id,
+                'city_region_id' => null,
+                'district_id' => null,
+                'region_id' => null,
+            ])
+            ->assertViewHas('cities', fn ($cities) => $cities->modelKeys() === [$newCity->region_id])
+            ->assertViewHas('districts', fn ($districts) => $districts->isEmpty());
+    }
+
+    /**
+     * @param  array{province: Region, city: Region, district: Region, village: Region}  $chain
+     * @return array<string, int>
+     */
+    private function regionInput(array $chain): array
+    {
+        return [
+            'province_id' => $chain['province']->region_id,
+            'city_region_id' => $chain['city']->region_id,
+            'district_id' => $chain['district']->region_id,
+            'region_id' => $chain['village']->region_id,
+        ];
+    }
+
     private function makeFacilityWithRegions(): Facility
     {
         $chain = $this->makeRegionChain();
