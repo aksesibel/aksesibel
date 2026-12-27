@@ -182,7 +182,7 @@
                                 class="w-full px-3 py-2 rounded-lg border border-[#E2E8F0] text-sm text-[#0F172A] bg-white focus:outline-none focus:ring-2 focus:ring-[#1D4ED8] min-h-[44px]">
                                 <option value="">-- Pilih Provinsi --</option>
                                 @foreach($provinces as $prov)
-                                    <option value="{{ $prov->region_id }}" data-code="{{ $prov->code }}" {{ old('province_id', $facility->province_id ?? '') == $prov->region_id ? 'selected' : '' }}>{{ $prov->name }}</option>
+                                    <option value="{{ $prov->region_id }}" data-code="{{ $prov->code }}" {{ $selectedRegions['province_id'] === $prov->region_id ? 'selected' : '' }}>{{ $prov->name }}</option>
                                 @endforeach
                             </select>
                         </div>
@@ -197,7 +197,7 @@
                                 <option value="">-- Pilih Kota/Kab --</option>
                                 <template x-for="c in cities" :key="c.region_id">
                                     <option :value="c.region_id"
-                                        :selected="c.region_id == {{ old('city_region_id', $facility->city_region_id ?? 'null') }}"
+                                        :selected="c.region_id == cityId"
                                         x-text="c.name"></option>
                                 </template>
                             </select>
@@ -213,7 +213,7 @@
                                 <option value="">-- Pilih Kecamatan --</option>
                                 <template x-for="d in districts" :key="d.region_id">
                                     <option :value="d.region_id"
-                                        :selected="d.region_id == {{ old('district_id', $facility->district_id ?? 'null') }}"
+                                        :selected="d.region_id == districtId"
                                         x-text="d.name"></option>
                                 </template>
                             </select>
@@ -228,7 +228,7 @@
                                 <option value="">-- Pilih Kelurahan --</option>
                                 <template x-for="v in villages" :key="v.region_id">
                                     <option :value="v.region_id"
-                                        :selected="v.region_id == {{ old('region_id', $facility->region_id ?? 'null') }}"
+                                        :selected="v.region_id == villageId"
                                         x-text="v.name"></option>
                                 </template>
                             </select>
@@ -500,13 +500,13 @@
                 lat: '{{ old('latitude', $facility->latitude ?? '') }}',
                 lng: '{{ old('longitude', $facility->longitude ?? '') }}',
                 coordSource: '{{ old('coordinate_source', $facility->coordinate_source ?? 'MANUAL') }}',
-                provinceId: '{{ old('province_id', $facility->province_id ?? '') }}',
-                cityId: '{{ old('city_region_id', $facility->city_region_id ?? '') }}',
-                districtId: '{{ old('district_id', $facility->district_id ?? '') }}',
-                villageId: '{{ old('region_id', $facility->region_id ?? '') }}',
-                cities: @json($cities ?? []),
-                districts: @json($districts ?? []),
-                villages: @json($villages ?? []),
+                provinceId: '{{ $selectedRegions['province_id'] }}',
+                cityId: '{{ $selectedRegions['city_region_id'] }}',
+                districtId: '{{ $selectedRegions['district_id'] }}',
+                villageId: '{{ $selectedRegions['region_id'] }}',
+                cities: @json($cities),
+                districts: @json($districts),
+                villages: @json($villages),
                 geocodeStatus: '',
                 coordWarning: false,
                 regionWarning: false,

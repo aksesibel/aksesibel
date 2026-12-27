@@ -14,6 +14,7 @@ use App\Models\Region;
 use App\Models\Report;
 use App\Services\OperatingHours;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Validator;
@@ -347,9 +348,37 @@ class FacilityController extends Controller
     {
         $categories = FacilityCategory::where('is_active', true)->orderBy('sort_order')->orderBy('category_name')->get();
         $statusOptions = Facility::statusOptions();
-        $provinces = Region::where('level', Region::LEVEL_PROVINSI)->orderBy('name')->get();
 
-        return view('admin.facilities.form', compact('categories', 'statusOptions', 'provinces'));
+        return view('admin.facilities.form', compact('categories', 'statusOptions') + $this->regionOptions());
+    }
+
+    /**
+     * Pilihan wilayah untuk form. Setelah validasi gagal, pilihan terakhir pengguna
+     * dipakai, bukan data tersimpan. Dropdown nonaktif tidak terkirim, jadi dianggap kosong.
+     *
+     * @return array<string, mixed>
+     */
+    private function regionOptions(?Facility $facility = null): array
+    {
+        $hasOldInput = session()->hasOldInput();
+        $selectedRegions = [];
+
+        foreach (['province_id', 'city_region_id', 'district_id', 'region_id'] as $field) {
+            $value = $hasOldInput ? old($field) : $facility?->getAttribute($field);
+            $selectedRegions[$field] = is_numeric($value) ? (int) $value : null;
+        }
+
+        $children = fn (string $level, ?int $parentId): Collection => $parentId
+            ? Region::where('level', $level)->where('parent_id', $parentId)->orderBy('name')->get()
+            : new Collection;
+
+        return [
+            'selectedRegions' => $selectedRegions,
+            'provinces' => Region::where('level', Region::LEVEL_PROVINSI)->orderBy('name')->get(),
+            'cities' => $children(Region::LEVEL_KOTA_KABUPATEN, $selectedRegions['province_id']),
+            'districts' => $children(Region::LEVEL_KECAMATAN, $selectedRegions['city_region_id']),
+            'villages' => $children(Region::LEVEL_KELURAHAN, $selectedRegions['district_id']),
+        ];
     }
 
     public function store(StoreFacilityRequest $request)
@@ -377,21 +406,8 @@ class FacilityController extends Controller
             ->orWhere('category_id', $facility->category_id)
             ->orderBy('sort_order')->orderBy('category_name')->get();
         $statusOptions = Facility::statusOptions();
-        $provinces = Region::where('level', Region::LEVEL_PROVINSI)->orderBy('name')->get();
-        $cities = $facility->province_id
-            ? Region::where('level', Region::LEVEL_KOTA_KABUPATEN)->where('parent_id', $facility->province_id)->orderBy('name')->get()
-            : collect();
-        $districts = $facility->city_region_id
-            ? Region::where('level', Region::LEVEL_KECAMATAN)->where('parent_id', $facility->city_region_id)->orderBy('name')->get()
-            : collect();
-        $villages = $facility->district_id
-            ? Region::where('level', Region::LEVEL_KELURAHAN)->where('parent_id', $facility->district_id)->orderBy('name')->get()
-            : collect();
 
-        return view('admin.facilities.form', compact(
-            'facility', 'categories', 'statusOptions',
-            'provinces', 'cities', 'districts', 'villages'
-        ));
+        return view('admin.facilities.form', compact('facility', 'categories', 'statusOptions') + $this->regionOptions($facility));
     }
 
     public function update(UpdateFacilityRequest $request, Facility $facility)
