@@ -286,6 +286,7 @@ function facilityList() {
         markerById: {},
         results:    [],
         highlightedId: null,
+        focusedId: null,
         mapStatus:  '',
         areaDirty:  false,
         loading:    false,
@@ -541,16 +542,29 @@ function facilityList() {
             if (!marker || !this.map) return;
 
             this.highlightedId = id;
+            this.focusedId = id;
             this.suppressMove = true;
-            marker.__parent?.zoomToShowLayer ? marker.__parent.zoomToShowLayer(marker, () => marker.openPopup()) : null;
+
+            // Penanda bisa tersembunyi di dalam kelompok: tunggu peta berhenti bergerak,
+            // buka kelompoknya, baru tampilkan popup. Klik yang lebih baru membatalkan yang lama.
+            const isCurrent = () => this.focusedId === id && this.markerById[id] === marker;
+
+            this.map.once('moveend', () => {
+                setTimeout(() => { if (this.focusedId === id) this.suppressMove = false; }, 1000);
+                if (!isCurrent()) return;
+
+                this.cluster.zoomToShowLayer(marker, () => {
+                    if (isCurrent()) marker.openPopup();
+                });
+            });
+
+            const zoom = Math.max(this.map.getZoom(), 15);
 
             if (this.reducedMotion) {
-                this.map.setView(marker.getLatLng(), Math.max(this.map.getZoom(), 15), { animate: false });
+                this.map.setView(marker.getLatLng(), zoom, { animate: false });
             } else {
-                this.map.flyTo(marker.getLatLng(), Math.max(this.map.getZoom(), 15), { duration: 0.5 });
+                this.map.flyTo(marker.getLatLng(), zoom, { duration: 0.5 });
             }
-            marker.openPopup();
-            setTimeout(() => { this.suppressMove = false; }, 500);
         },
 
         // -----------------------------------------------------------
