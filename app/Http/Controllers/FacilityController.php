@@ -377,7 +377,7 @@ class FacilityController extends Controller
             $data['operating_hours'] = json_encode(OperatingHours::normalize($data['operating_hours']));
         }
 
-        if (! empty($data['latitude']) && ! empty($data['longitude'])) {
+        if (isset($data['latitude'], $data['longitude'])) {
             $data['coordinate_updated_at'] = now();
             $data['coordinate_source'] = $data['coordinate_source'] ?? 'MANUAL';
         }
