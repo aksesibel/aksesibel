@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\ReadsTextInput;
 use App\Http\Requests\StoreCategoryRequest;
 use App\Http\Requests\UpdateCategoryRequest;
 use App\Models\Facility;
@@ -11,6 +12,8 @@ use Illuminate\Support\Facades\DB;
 
 class CategoryController extends Controller
 {
+    use ReadsTextInput;
+
     // ---------------------------------------------------------------
     // Halaman Publik
     // ---------------------------------------------------------------
@@ -18,7 +21,7 @@ class CategoryController extends Controller
     /**
      * Halaman per-kategori: daftar fasilitas dalam satu kategori.
      */
-    public function show(string $slug)
+    public function show(Request $request, string $slug)
     {
         $category = FacilityCategory::where('slug', $slug)
             ->where('is_active', true)
@@ -27,7 +30,7 @@ class CategoryController extends Controller
         $query = Facility::with('category')
             ->where('category_id', $category->category_id);
 
-        if ($search = request('q')) {
+        if ($search = $this->textInput($request, 'q')) {
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
                     ->orWhere('address', 'like', "%{$search}%")
@@ -35,7 +38,7 @@ class CategoryController extends Controller
             });
         }
 
-        if ($status = request('accessibility_status')) {
+        if ($status = $this->textInput($request, 'accessibility_status')) {
             $query->where('accessibility_status', $status);
         }
 

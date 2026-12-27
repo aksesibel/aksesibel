@@ -6,6 +6,7 @@ use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Concerns\CreatesTestData;
 use Tests\TestCase;
 
 /**
@@ -14,7 +15,7 @@ use Tests\TestCase;
  */
 class InputHardeningTest extends TestCase
 {
-    use LazilyRefreshDatabase;
+    use CreatesTestData, LazilyRefreshDatabase;
 
     /** @return array<string, array{string}> */
     public static function publicArrayQueries(): array
@@ -34,6 +35,16 @@ class InputHardeningTest extends TestCase
     public function test_public_pages_ignore_array_query_values(string $url): void
     {
         $this->get($url)->assertStatus(200);
+    }
+
+    public function test_category_page_ignores_array_query_values_but_still_searches_text(): void
+    {
+        $facility = $this->makeFacility(['name' => 'Halte Mawar']);
+        $this->makeFacility(['name' => 'Halte Melati', 'category_id' => $facility->category_id]);
+        $url = route('categories.show', $facility->category->slug);
+
+        $this->get($url.'?q[]=x&accessibility_status[]=y')->assertOk()->assertSee('Halte Mawar')->assertSee('Halte Melati');
+        $this->get($url.'?q=Mawar')->assertOk()->assertSee('value="Mawar"', false)->assertSee('Halte Mawar')->assertDontSee('Halte Melati');
     }
 
     public function test_map_data_rejects_array_bbox_with_validation_error(): void

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\ReadsTextInput;
 use App\Http\Requests\StoreFacilityRequest;
 use App\Http\Requests\UpdateFacilityRequest;
 use App\Models\AccessibilityType;
@@ -20,6 +21,8 @@ use Illuminate\View\View;
 
 class FacilityController extends Controller
 {
+    use ReadsTextInput;
+
     // ---------------------------------------------------------------
     // Halaman Publik
     // ---------------------------------------------------------------
@@ -141,23 +144,6 @@ class FacilityController extends Controller
         )->count();
 
         return view('facilities.show', compact('facility', 'activeReports'));
-    }
-
-    /**
-     * Ambil nilai query sebagai teks. Nilai berbentuk array (mis. ?q[]=x)
-     * diabaikan agar tidak memicu error 500.
-     */
-    private function textInput(Request $request, string $key): ?string
-    {
-        $value = $request->input($key);
-
-        if (! is_string($value) && ! is_int($value)) {
-            return null;
-        }
-
-        $value = trim((string) $value);
-
-        return $value === '' ? null : $value;
     }
 
     private function publicFacilities(): Builder
