@@ -2,6 +2,8 @@
 
 namespace Tests\Browser;
 
+use App\Models\Facility;
+use App\Models\FacilityCategory;
 use Laravel\Dusk\Browser;
 use Tests\DuskTestCase;
 
@@ -24,6 +26,28 @@ class PublicFacilityTest extends DuskTestCase
                 ->assertSee($facility->category->category_name)
                 ->visit('/fasilitas?q=tidakadafasilitasini')
                 ->assertDontSee($facility->name);
+        });
+    }
+
+    public function test_peta_langsung_menampilkan_fasilitas_di_luar_jakarta(): void
+    {
+        $category = FacilityCategory::create(['category_name' => 'Kategori Peta Uji', 'slug' => 'kategori-peta-uji', 'icon' => 'MapPin', 'is_active' => true]);
+        Facility::create([
+            'category_id' => $category->getKey(),
+            'name' => 'Balai Uji Bandung',
+            'description' => 'Fasilitas dari uji Dusk.',
+            'address' => 'Jalan Asia Afrika, Bandung',
+            'latitude' => -6.9215,
+            'longitude' => 107.6071,
+            'accessibility_status' => Facility::STATUS_AKSES_PENUH,
+        ]);
+
+        $this->browse(function (Browser $browser) use ($category) {
+            $browser->logout()
+                ->visit('/fasilitas?view=map&category_id='.$category->getKey())
+                ->waitForTextIn('#map-status', '1 fasilitas ditemukan di peta.', 10)
+                ->assertSeeIn('#map-sheet-body', 'Balai Uji Bandung')
+                ->waitFor('#list-map .leaflet-marker-icon');
         });
     }
 }
