@@ -50,4 +50,32 @@ class PublicFacilityTest extends DuskTestCase
                 ->waitFor('#list-map .leaflet-marker-icon');
         });
     }
+
+    public function test_klik_hasil_di_samping_peta_membuka_popup_penanda_yang_berkelompok(): void
+    {
+        $category = FacilityCategory::create(['category_name' => 'Kategori Popup Uji', 'slug' => 'kategori-popup-uji', 'icon' => 'MapPin', 'is_active' => true]);
+
+        foreach (['Halte Uji Satu' => 107.6071, 'Halte Uji Dua' => 107.6072] as $name => $longitude) {
+            Facility::create([
+                'category_id' => $category->getKey(),
+                'name' => $name,
+                'description' => 'Fasilitas dari uji Dusk.',
+                'address' => 'Jalan Asia Afrika, Bandung',
+                'latitude' => -6.9215,
+                'longitude' => $longitude,
+                'accessibility_status' => Facility::STATUS_AKSES_PENUH,
+            ]);
+        }
+
+        $this->browse(function (Browser $browser) use ($category) {
+            $browser->logout()
+                ->visit('/fasilitas?view=map&category_id='.$category->getKey())
+                ->waitForTextIn('#map-status', '2 fasilitas ditemukan di peta.', 10);
+
+            foreach (['Halte Uji Satu', 'Halte Uji Dua'] as $name) {
+                $browser->click("[aria-label='Tampilkan {$name} di peta'] span")
+                    ->waitForTextIn('.leaflet-popup-content', $name, 10);
+            }
+        });
+    }
 }
