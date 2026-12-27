@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use App\Models\Region;
 use App\Services\OperatingHours;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StoreFacilityRequest extends FormRequest
 {
@@ -41,7 +42,8 @@ class StoreFacilityRequest extends FormRequest
             'postal_code' => ['nullable', 'string', 'regex:/^\d{5}$/'],
             'latitude' => ['nullable', 'numeric', 'min:-90', 'max:90', 'required_with:longitude'],
             'longitude' => ['nullable', 'numeric', 'min:-180', 'max:180', 'required_with:latitude'],
-            'coordinate_source' => ['nullable', 'in:MANUAL,PIN_PETA,GEOKODING,LOKASI_PERANGKAT'],
+            // Kolomnya wajib terisi, jadi nilai kosong diabaikan agar nilai bawaan atau yang tersimpan tetap dipakai
+            'coordinate_source' => [Rule::excludeIf($this->input('coordinate_source') === null), 'in:MANUAL,PIN_PETA,GEOKODING,LOKASI_PERANGKAT'],
             // Spasi, titik, tanda hubung, dan kurung boleh dipakai, mis. (021) 3140050
             'phone' => ['nullable', 'string', 'max:30', 'regex:/^\(?(\+62|62|0)([ ().-]*[0-9]){7,13}$/'],
             'email' => ['nullable', 'email', 'max:255'],
