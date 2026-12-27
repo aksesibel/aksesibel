@@ -14,8 +14,10 @@
         'minggu' => 'Minggu'
     ];
 
-    $existingHours = $isEdit && $facility->operating_hours
-        ? json_decode($facility->operating_hours, true) : [];
+    $submittedHours = old('operating_hours');
+    $operatingHours = is_array($submittedHours)
+        ? \App\Services\OperatingHours::normalize($submittedHours)
+        : \App\Services\OperatingHours::fromJson($facility->operating_hours ?? null);
 @endphp
 
 <x-layout :title="$title" :show-heading="false">
@@ -435,7 +437,7 @@
                 <div class="space-y-3">
                     @foreach($days as $dayKey => $dayLabel)
                         @php
-                            $dayData = old("operating_hours.{$dayKey}", $existingHours[$dayKey] ?? null);
+                            $dayData = $operatingHours[$dayKey] ?? null;
                             $isClosed = $dayData && isset($dayData['closed']);
                             $is24 = $dayData && isset($dayData['buka_24_jam']);
                             $openVal = $dayData['open'] ?? '';
