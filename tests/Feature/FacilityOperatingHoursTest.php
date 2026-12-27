@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Facility;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\OperatingHours;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\CreatesTestData;
@@ -124,6 +125,30 @@ class FacilityOperatingHoursTest extends TestCase
         $facility = $this->makeFacility(['operating_hours' => json_encode(['senin' => ['open' => '05:00', 'close' => '24:00']])]);
 
         $this->get(route('admin.facilities.edit', $facility))->assertOk()->assertSee('value="00:00"', false)->assertDontSee('value="24:00"', false);
+    }
+
+    public function test_hours_section_is_hidden_when_every_day_is_empty(): void
+    {
+        $empty = ['type' => 'custom', 'open' => '', 'close' => ''];
+
+        $this->post(route('admin.facilities.store'), ['operating_hours' => array_fill_keys(OperatingHours::DAYS, $empty)] + $this->payload())
+            ->assertSessionHasNoErrors();
+
+        $this->get(route('facilities.show', Facility::firstOrFail()))->assertOk()->assertDontSee('Jam Operasional');
+    }
+
+    public function test_empty_day_is_shown_as_not_filled_in(): void
+    {
+        $facility = $this->makeFacility(['operating_hours' => json_encode([
+            'senin' => ['open' => '08:00', 'close' => '16:00'],
+            'selasa' => ['open' => null, 'close' => null],
+            'rabu' => ['closed' => true],
+        ])]);
+
+        $this->get(route('facilities.show', $facility))
+            ->assertOk()
+            ->assertSeeInOrder(['Senin', '08:00 – 16:00', 'Selasa', 'Belum diisi', 'Rabu', 'Tutup'])
+            ->assertDontSee('– – –');
     }
 
     private function assertHoursAreShown(Facility $facility): void
