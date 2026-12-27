@@ -234,6 +234,7 @@
                         <div>
                             <label for="latitude" class="block text-xs font-medium text-[#475569] mb-1">Latitude</label>
                             <input id="latitude" type="number" name="latitude" step="any" x-model="lat"
+                                @input="coordSource = 'MANUAL'"
                                 @input.debounce.500ms="updateMarker()"
                                 value="{{ old('latitude', $facility->latitude ?? '') }}"
                                 class="w-full px-3 py-2 rounded-lg border border-[#E2E8F0] text-sm font-mono focus:outline-none focus:ring-2 focus:ring-[#1D4ED8] min-h-[44px]"
@@ -245,6 +246,7 @@
                             <label for="longitude"
                                 class="block text-xs font-medium text-[#475569] mb-1">Longitude</label>
                             <input id="longitude" type="number" name="longitude" step="any" x-model="lng"
+                                @input="coordSource = 'MANUAL'"
                                 @input.debounce.500ms="updateMarker()"
                                 value="{{ old('longitude', $facility->longitude ?? '') }}"
                                 class="w-full px-3 py-2 rounded-lg border border-[#E2E8F0] text-sm font-mono focus:outline-none focus:ring-2 focus:ring-[#1D4ED8] min-h-[44px]"
@@ -620,13 +622,14 @@
 
                     this.lat = lat.toFixed(7);
                     this.lng = lng.toFixed(7);
-                    this.coordSource = this.coordSource || 'MANUAL';
+                    this.coordSource = 'PIN_PETA';
                     this.updateMarker();
                 },
 
                 clearCoords() {
                     this.lat = '';
                     this.lng = '';
+                    this.coordSource = 'MANUAL';
                     this.coordWarning = false;
                     this.regionWarning = false;
                     if (this.marker) { this.map.removeLayer(this.marker); this.marker = null; }

@@ -65,4 +65,25 @@ class AdminFacilityTest extends DuskTestCase
             $this->eventually(fn () => ! Facility::where('name', 'Halte Uji Diubah')->exists(), 'Fasilitas tidak terhapus.');
         });
     }
+
+    public function test_sumber_koordinat_mengikuti_cara_titik_diubah(): void
+    {
+        $facility = $this->facility();
+        $facility->update(['latitude' => -6.19, 'longitude' => 106.83, 'coordinate_source' => 'LOKASI_PERANGKAT']);
+
+        $this->browse(function (Browser $browser) use ($facility) {
+            $browser->loginAs($this->admin)
+                ->visit('/admin/fasilitas/'.$facility->getKey().'/ubah')
+                ->waitFor('#facility-map .leaflet-marker-icon')
+                ->assertInputValue('coordinate_source', 'LOKASI_PERANGKAT')
+                ->click('button[aria-label="Geser ke utara"]')
+                ->assertInputValue('coordinate_source', 'PIN_PETA')
+                ->type('latitude', '-6.2')
+                ->assertInputValue('coordinate_source', 'MANUAL')
+                ->press('Simpan Perubahan')
+                ->pause(800);
+
+            $this->eventually(fn () => $facility->fresh()->coordinate_source === 'MANUAL', 'Sumber koordinat tidak tersimpan.');
+        });
+    }
 }
