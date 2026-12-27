@@ -32,11 +32,7 @@ class CategoryController extends Controller
             ->where('category_id', $category->category_id);
 
         if ($search = $this->textInput($request, 'q')) {
-            $query->where(function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                    ->orWhere('address', 'like', "%{$search}%")
-                    ->orWhere('city', 'like', "%{$search}%");
-            });
+            $query->where(fn ($q) => $this->orWhereContains($q, ['name', 'address', 'city'], $search));
         }
 
         if ($status = $this->textInput($request, 'accessibility_status')) {
