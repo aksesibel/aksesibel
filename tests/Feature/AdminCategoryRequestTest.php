@@ -47,6 +47,21 @@ class AdminCategoryRequestTest extends TestCase
             ]);
     }
 
+    public function test_category_actions_are_not_nested_inside_the_reorder_form(): void
+    {
+        $this->actingAsAdmin();
+        $this->makeCategory();
+        $this->makeCategory();
+
+        $html = $this->get(route('admin.categories.index'))->assertOk()->getContent();
+
+        $this->assertSame(1, preg_match('/<form[^>]*id="reorder-form"[^>]*>(.*?)<\/form>/s', $html, $reorderForm));
+        $this->assertStringNotContainsString('<form', $reorderForm[1]);
+        $this->assertStringNotContainsString('open-delete-category', $reorderForm[1]);
+        $this->assertMatchesRegularExpression('/<button type="submit" form="reorder-form"[^>]*>.*?Simpan Urutan/s', $html);
+        $this->assertStringContainsString('<input type="hidden" form="reorder-form" :name="\'order[\' + idx + \']\'"', $html);
+    }
+
     private function actingAsAdmin(): void
     {
         $role = Role::firstOrCreate(['role_name' => 'Admin']);

@@ -35,9 +35,10 @@
         </div>
     @else
 
-        {{-- Form reorder --}}
+        {{-- Form reorder: dipisah dari tabel karena baris tabel berisi form lain (form tidak boleh bersarang) --}}
         <form action="{{ route('admin.categories.reorder') }}" method="POST" id="reorder-form">
             @csrf
+        </form>
 
             <div class="bg-white rounded-xl border border-[#E2E8F0] overflow-hidden"
                  x-data="{
@@ -64,7 +65,7 @@
 
                 {{-- Hidden inputs untuk urutan --}}
                 <template x-for="(id, idx) in items" :key="id">
-                    <input type="hidden" :name="'order[' + idx + ']'" :value="id">
+                    <input type="hidden" form="reorder-form" :name="'order[' + idx + ']'" :value="id">
                 </template>
 
                 <div class="overflow-x-auto">
@@ -171,7 +172,7 @@
                                     </form>
 
                                     {{-- Hapus --}}
-                                    <button
+                                    <button type="button"
                                         x-data
                                         @click="$dispatch('open-delete-category', {
                                             id: {{ $category->category_id }},
@@ -192,14 +193,13 @@
 
                 {{-- Tombol simpan urutan --}}
                 <div class="px-4 py-3 border-t border-[#E2E8F0] flex justify-end">
-                    <button type="submit"
+                    <button type="submit" form="reorder-form"
                             class="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-[#E2E8F0] text-[#475569] text-sm font-medium hover:bg-[#F8FAFC] transition-colors min-h-[44px]">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>
                         Simpan Urutan
                     </button>
                 </div>
             </div>
-        </form>
     @endif
 </div>
 
