@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Illuminate\Support\Js;
 use Tests\Concerns\CreatesTestData;
 use Tests\TestCase;
 
@@ -60,6 +61,22 @@ class AdminCategoryRequestTest extends TestCase
         $this->assertStringNotContainsString('open-delete-category', $reorderForm[1]);
         $this->assertMatchesRegularExpression('/<button type="submit" form="reorder-form"[^>]*>.*?Simpan Urutan/s', $html);
         $this->assertStringContainsString('<input type="hidden" form="reorder-form" :name="\'order[\' + idx + \']\'"', $html);
+    }
+
+    public function test_category_form_supports_names_with_quotes(): void
+    {
+        $this->actingAsAdmin();
+        $category = $this->makeCategory(['category_name' => "Balai Jum'at"]);
+        $url = route('admin.categories.edit', $category);
+
+        $this->get($url)->assertOk()->assertSee('name: '.Js::from("Balai Jum'at"), false);
+
+        $newName = 'Balai "Jum\'at" \\ Baru';
+
+        $this->from($url)
+            ->followingRedirects()
+            ->put(route('admin.categories.update', $category), ['icon' => 'TidakAda'] + $this->payload($newName, $category->slug))
+            ->assertSee('name: '.Js::from($newName), false);
     }
 
     private function actingAsAdmin(): void

@@ -23,8 +23,8 @@
 
     <form action="{{ $action }}" method="POST"
           x-data="{
-            name: '{{ old('category_name', $category->category_name ?? '') }}',
-            slug: '{{ old('slug', $category->slug ?? '') }}',
+            name: @js(old('category_name', $category->category_name ?? '')),
+            slug: @js(old('slug', $category->slug ?? '')),
             slugEdited: {{ $isEdit ? 'true' : 'false' }},
             generateSlug(val) {
                 if (this.slugEdited) return;
