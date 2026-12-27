@@ -52,20 +52,8 @@ class FacilityController extends Controller
         $query = $this->publicFacilities();
         $facilityFilters = $this->accessibilityFilters($request, $query);
 
-        // Pencarian teks — termasuk nama wilayah (provinsi/kota/kecamatan/kelurahan)
         if ($search = $this->textInput($request, 'q')) {
-            $regionIds = Region::where('name', 'like', "%{$search}%")->pluck('region_id');
-
-            $query->where(function ($q) use ($search, $regionIds) {
-                $q->where('name', 'like', "%{$search}%")
-                    ->orWhere('address', 'like', "%{$search}%")
-                    ->orWhere('city', 'like', "%{$search}%")
-                    ->orWhere('postal_code', 'like', "%{$search}%")
-                    ->orWhereIn('province_id', $regionIds)
-                    ->orWhereIn('city_region_id', $regionIds)
-                    ->orWhereIn('district_id', $regionIds)
-                    ->orWhereIn('region_id', $regionIds);
-            });
+            $this->searchFacilities($query, $search);
         }
 
         // Filter wilayah berjenjang
@@ -146,6 +134,23 @@ class FacilityController extends Controller
         )->count();
 
         return view('facilities.show', compact('facility', 'activeReports'));
+    }
+
+    /** Pencarian teks untuk daftar dan peta, termasuk nama wilayah (provinsi/kota/kecamatan/kelurahan). */
+    private function searchFacilities(Builder $query, string $search): void
+    {
+        $regionIds = Region::where('name', 'like', "%{$search}%")->pluck('region_id');
+
+        $query->where(function ($q) use ($search, $regionIds) {
+            $q->where('name', 'like', "%{$search}%")
+                ->orWhere('address', 'like', "%{$search}%")
+                ->orWhere('city', 'like', "%{$search}%")
+                ->orWhere('postal_code', 'like', "%{$search}%")
+                ->orWhereIn('province_id', $regionIds)
+                ->orWhereIn('city_region_id', $regionIds)
+                ->orWhereIn('district_id', $regionIds)
+                ->orWhereIn('region_id', $regionIds);
+        });
     }
 
     /** @return array{sarana?: list<int>, kondisi?: list<string>, pemeriksaan?: string|null} */
@@ -239,16 +244,7 @@ class FacilityController extends Controller
         }
 
         if ($search = $this->textInput($request, 'q')) {
-            $regionIds = Region::where('name', 'like', "%{$search}%")->pluck('region_id');
-
-            $query->where(function ($q) use ($search, $regionIds) {
-                $q->where('name', 'like', "%{$search}%")
-                    ->orWhere('address', 'like', "%{$search}%")
-                    ->orWhereIn('region_id', $regionIds)
-                    ->orWhereIn('district_id', $regionIds)
-                    ->orWhereIn('city_region_id', $regionIds)
-                    ->orWhereIn('province_id', $regionIds);
-            });
+            $this->searchFacilities($query, $search);
         }
 
         // Kategori — terima category_id (angka) maupun category (slug)

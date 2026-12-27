@@ -11,8 +11,8 @@ use Tests\TestCase;
  */
 class FacilityMapTest extends TestCase
 {
-    use RefreshDatabase;
     use CreatesTestData;
+    use RefreshDatabase;
 
     public function test_hanya_fasilitas_berkoordinat_yang_dikembalikan(): void
     {
@@ -35,7 +35,7 @@ class FacilityMapTest extends TestCase
         $this->makeFacility(['name' => 'Dalam BBox', 'latitude' => -6.2, 'longitude' => 106.8]);
         $this->makeFacility(['name' => 'Luar BBox',  'latitude' => -7.5, 'longitude' => 110.0]);
 
-        $response = $this->getJson(route('api.facilities.map') . '?bbox=106.7,-6.3,106.9,-6.1');
+        $response = $this->getJson(route('api.facilities.map').'?bbox=106.7,-6.3,106.9,-6.1');
 
         $response->assertOk()
             ->assertJsonCount(1, 'features')
@@ -44,14 +44,14 @@ class FacilityMapTest extends TestCase
 
     public function test_bbox_dengan_format_salah_ditolak(): void
     {
-        $this->getJson(route('api.facilities.map') . '?bbox=abc')
+        $this->getJson(route('api.facilities.map').'?bbox=abc')
             ->assertStatus(422)
             ->assertJsonPath('error', 'Parameter bbox tidak valid. Format: minLng,minLat,maxLng,maxLat.');
     }
 
     public function test_bbox_dengan_nilai_min_lebih_besar_dari_maks_ditolak(): void
     {
-        $this->getJson(route('api.facilities.map') . '?bbox=107,-6.3,106,-6.1')
+        $this->getJson(route('api.facilities.map').'?bbox=107,-6.3,106,-6.1')
             ->assertStatus(422);
     }
 
@@ -60,15 +60,33 @@ class FacilityMapTest extends TestCase
         $this->makeFacility(['name' => 'Terminal Uji', 'latitude' => -6.2, 'longitude' => 106.8, 'accessibility_status' => 'AKSES_PENUH']);
         $this->makeFacility(['name' => 'Stasiun Uji',  'latitude' => -6.3, 'longitude' => 106.9, 'accessibility_status' => 'BELUM_AKSESIBEL']);
 
-        $this->getJson(route('api.facilities.map') . '?q=Terminal')
+        $this->getJson(route('api.facilities.map').'?q=Terminal')
             ->assertOk()
             ->assertJsonCount(1, 'features')
             ->assertJsonPath('features.0.properties.name', 'Terminal Uji');
 
-        $this->getJson(route('api.facilities.map') . '?status=BELUM_AKSESIBEL')
+        $this->getJson(route('api.facilities.map').'?status=BELUM_AKSESIBEL')
             ->assertOk()
             ->assertJsonCount(1, 'features')
             ->assertJsonPath('features.0.properties.status', 'BELUM_AKSESIBEL');
+    }
+
+    public function test_pencarian_kota_dan_kode_pos_sama_di_peta_dan_daftar(): void
+    {
+        $this->makeFacility(['name' => 'Balai Warga', 'city' => 'Bandung', 'postal_code' => '40111', 'latitude' => -6.9, 'longitude' => 107.6]);
+        $this->makeFacility(['name' => 'Halte Lain', 'city' => 'Medan', 'postal_code' => '20111', 'latitude' => 3.6, 'longitude' => 98.7]);
+
+        foreach (['Bandung', '40111'] as $search) {
+            $this->getJson(route('api.facilities.map', ['q' => $search]))
+                ->assertOk()
+                ->assertJsonCount(1, 'features')
+                ->assertJsonPath('features.0.properties.name', 'Balai Warga');
+
+            $this->get(route('facilities.index', ['q' => $search]))
+                ->assertOk()
+                ->assertSee('Balai Warga')
+                ->assertDontSee('Halte Lain');
+        }
     }
 
     public function test_jumlah_fitur_dibatasi_dan_meta_truncated_diisi(): void
@@ -79,8 +97,8 @@ class FacilityMapTest extends TestCase
 
         for ($i = 0; $i < 5; $i++) {
             $this->makeFacility([
-                'name'      => "Fasilitas {$i}",
-                'latitude'  => -6.2 + ($i * 0.001),
+                'name' => "Fasilitas {$i}",
+                'latitude' => -6.2 + ($i * 0.001),
                 'longitude' => 106.8,
             ]);
         }
