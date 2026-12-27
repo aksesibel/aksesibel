@@ -6,6 +6,7 @@ use App\Models\Facility;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\CreatesTestData;
 use Tests\TestCase;
 
@@ -52,6 +53,77 @@ class FacilityOperatingHoursTest extends TestCase
             ->post(route('admin.facilities.store'), ['name' => ''] + $this->payload())
             ->assertSee("mode: 'tutup'", false)
             ->assertSee("mode: '24jam'", false);
+    }
+
+    /** @return array<string, array{array<string, mixed>, string, string}> */
+    public static function invalidHours(): array
+    {
+        return [
+            'jam di luar rentang' => [['type' => 'custom', 'open' => '08:00', 'close' => '99:99'], 'close', 'Jam tutup Senin harus berformat JJ:MM, misalnya 08:00.'],
+            'jam berupa teks' => [['type' => 'custom', 'open' => 'pagi', 'close' => '16:00'], 'open', 'Jam buka Senin harus berformat JJ:MM, misalnya 08:00.'],
+            'jam berupa array' => [['type' => 'custom', 'open' => ['08:00'], 'close' => '16:00'], 'open', 'Jam buka Senin harus berformat JJ:MM, misalnya 08:00.'],
+            'jam tutup kosong' => [['type' => 'custom', 'open' => '08:00', 'close' => ''], 'close', 'Jam tutup Senin wajib diisi.'],
+            'jam buka kosong' => [['type' => 'custom', 'open' => '', 'close' => '16:00'], 'open', 'Jam buka Senin wajib diisi.'],
+            'pilihan tidak dikenal' => [['type' => 'libur'], 'type', 'Pilihan jam Senin tidak valid.'],
+        ];
+    }
+
+    /** @param array<string, mixed> $monday */
+    #[DataProvider('invalidHours')]
+    public function test_invalid_hours_are_rejected_and_the_form_still_opens(array $monday, string $field, string $message): void
+    {
+        $payload = ['operating_hours' => ['senin' => $monday]] + $this->payload();
+
+        $this->post(route('admin.facilities.store'), $payload)
+            ->assertSessionHasErrors(["operating_hours.senin.{$field}" => $message]);
+
+        $this->from(route('admin.facilities.create'))
+            ->followingRedirects()
+            ->post(route('admin.facilities.store'), $payload)
+            ->assertOk()
+            ->assertSee($message);
+
+        $this->assertDatabaseCount('facilities', 0);
+    }
+
+    public function test_unknown_days_are_rejected(): void
+    {
+        $this->post(route('admin.facilities.store'), ['operating_hours' => ['libur' => ['type' => 'tutup']]] + $this->payload())
+            ->assertSessionHasErrors('operating_hours');
+    }
+
+    public function test_leftover_times_are_ignored_for_closed_and_24_hour_days(): void
+    {
+        $hours = [
+            'senin' => ['type' => 'tutup', 'open' => '08:00', 'close' => ''],
+            'selasa' => ['type' => '24jam', 'open' => '', 'close' => '16:00'],
+        ];
+
+        $this->post(route('admin.facilities.store'), ['operating_hours' => $hours] + $this->payload())->assertSessionHasNoErrors();
+
+        $this->assertSame(
+            ['senin' => ['closed' => true], 'selasa' => ['buka_24_jam' => true]],
+            json_decode(Facility::firstOrFail()->operating_hours, true),
+        );
+    }
+
+    public function test_overnight_and_empty_hours_are_accepted(): void
+    {
+        $hours = [
+            'senin' => ['type' => 'custom', 'open' => '18:00', 'close' => '02:00'],
+            'selasa' => ['type' => 'custom', 'open' => '', 'close' => ''],
+        ];
+
+        $this->post(route('admin.facilities.store'), ['operating_hours' => $hours] + $this->payload())->assertSessionHasNoErrors();
+
+        $this->assertDatabaseCount('facilities', 1);
+    }
+
+    public function test_midnight_closing_time_can_be_edited(): void
+    {
+        $facility = $this->makeFacility(['operating_hours' => json_encode(['senin' => ['open' => '05:00', 'close' => '24:00']])]);
+
+        $this->get(route('admin.facilities.edit', $facility))->assertOk()->assertSee('value="00:00"', false)->assertDontSee('value="24:00"', false);
     }
 
     private function assertHoursAreShown(Facility $facility): void

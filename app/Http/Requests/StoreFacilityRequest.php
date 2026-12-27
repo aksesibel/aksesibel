@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\Region;
+use App\Services\OperatingHours;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreFacilityRequest extends FormRequest
@@ -38,8 +39,43 @@ class StoreFacilityRequest extends FormRequest
             'phone' => ['nullable', 'string', 'max:30', 'regex:/^\(?(\+62|62|0)([ ().-]*[0-9]){7,13}$/'],
             'email' => ['nullable', 'email', 'max:255'],
             'accessibility_status' => ['required', 'in:AKSES_PENUH,AKSES_SEBAGIAN,BELUM_AKSESIBEL,MENUNGGU_KONFIRMASI'],
-            'operating_hours' => ['nullable', 'array'],
+            'operating_hours' => ['nullable', 'array:'.implode(',', OperatingHours::DAYS)],
+            'operating_hours.*' => ['array'],
+            'operating_hours.*.type' => ['nullable', 'in:custom,24jam,tutup'],
+            'operating_hours.*.open' => $this->timeRules('close'),
+            'operating_hours.*.close' => $this->timeRules('open'),
         ], $regionRules, $noteRules);
+    }
+
+    /**
+     * Jam hanya diperiksa untuk hari dengan pilihan "Buka", dan harus diisi berpasangan.
+     *
+     * @return list<string>
+     */
+    private function timeRules(string $pair): array
+    {
+        return [
+            'exclude_if:operating_hours.*.type,24jam',
+            'exclude_if:operating_hours.*.type,tutup',
+            'nullable',
+            "required_with:operating_hours.*.{$pair}",
+            'date_format:H:i',
+        ];
+    }
+
+    /** @return array<string, string> */
+    public function attributes(): array
+    {
+        $attributes = [];
+
+        foreach (OperatingHours::DAYS as $day) {
+            $label = ucfirst($day);
+            $attributes["operating_hours.{$day}.type"] = "Pilihan jam {$label}";
+            $attributes["operating_hours.{$day}.open"] = "Jam buka {$label}";
+            $attributes["operating_hours.{$day}.close"] = "Jam tutup {$label}";
+        }
+
+        return $attributes;
     }
 
     public function messages(): array
@@ -72,6 +108,11 @@ class StoreFacilityRequest extends FormRequest
             'phone.regex' => 'Format nomor telepon tidak valid. Contoh: 08123456789 atau (021) 3140050.',
             'phone.max' => 'Nomor telepon maksimal 30 karakter.',
             'email.email' => 'Format email tidak valid.',
+            'operating_hours.array' => 'Jam operasional tidak valid.',
+            'operating_hours.*.array' => 'Jam operasional tidak valid.',
+            'operating_hours.*.type.in' => ':attribute tidak valid.',
+            'operating_hours.*.*.required_with' => ':attribute wajib diisi.',
+            'operating_hours.*.*.date_format' => ':attribute harus berformat JJ:MM, misalnya 08:00.',
             'accessibility_status.in' => 'Status aksesibilitas yang dipilih tidak valid.',
         ]);
     }
