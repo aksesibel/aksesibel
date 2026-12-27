@@ -406,11 +406,13 @@ class FacilityController extends Controller
             $data['operating_hours'] = json_encode(OperatingHours::normalize($data['operating_hours']));
         }
 
-        if (! empty($data['latitude']) && ! empty($data['longitude'])) {
-            $data['coordinate_updated_at'] = now();
+        $facility->fill($data);
+
+        if ($facility->isDirty(['latitude', 'longitude'])) {
+            $facility->coordinate_updated_at = $facility->hasCoordinates() ? now() : null;
         }
 
-        $facility->update($data);
+        $facility->save();
 
         return redirect()->route('admin.facilities.index')
             ->with('toast_success', 'Fasilitas berhasil diperbarui.');
