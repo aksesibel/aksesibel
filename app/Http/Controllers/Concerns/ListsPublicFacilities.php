@@ -9,10 +9,11 @@ use Illuminate\Database\Eloquent\Builder;
 
 trait ListsPublicFacilities
 {
-    /** Fasilitas beserta relasi dan jumlah sarana yang dibutuhkan kartu fasilitas. */
+    /** Fasilitas aktif beserta relasi dan jumlah sarana yang dibutuhkan kartu fasilitas. */
     protected function publicFacilities(): Builder
     {
-        return Facility::with(['category', 'kotaWilayah', 'kecamatan', 'kelurahan'])
+        return Facility::where('facility_status', 'active')
+            ->with(['category', 'kotaWilayah', 'kecamatan', 'kelurahan'])
             ->withCount([
                 'facilityAccessibilities',
                 'facilityAccessibilities as functional_accessibilities_count' => fn (Builder $items) => $items

@@ -12,6 +12,7 @@ use App\Models\FacilityAccessibility;
 use App\Models\FacilityCategory;
 use App\Models\Region;
 use App\Models\Report;
+use App\Models\Role;
 use App\Services\OperatingHours;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -34,12 +35,12 @@ class FacilityController extends Controller
         $latestFacilities = $this->publicFacilities()
             ->latest()->take(3)->get();
 
-        $totalFacilities = Facility::count();
+        $totalFacilities = Facility::where('facility_status', 'active')->count();
         $totalAccessibilityTypes = AccessibilityType::count();
         $completedReports = Report::whereHas('status', fn (Builder $status) => $status->where('status_name', 'Selesai'))->count();
 
         $activeCategories = FacilityCategory::where('is_active', true)
-            ->withCount('facilities')
+            ->withCount('activeFacilities as facilities_count')
             ->orderBy('sort_order')->get();
 
         return view('home', compact('latestFacilities', 'totalFacilities', 'totalAccessibilityTypes', 'completedReports', 'activeCategories'));
@@ -101,7 +102,7 @@ class FacilityController extends Controller
         }
 
         $categories = FacilityCategory::where('is_active', true)
-            ->withCount('facilities')->orderBy('sort_order')->get();
+            ->withCount('activeFacilities as facilities_count')->orderBy('sort_order')->get();
 
         // Provinsi, kota, kecamatan untuk filter wilayah publik
         $provinces = Region::where('level', Region::LEVEL_PROVINSI)->orderBy('name')->get();
@@ -120,8 +121,11 @@ class FacilityController extends Controller
         ));
     }
 
-    public function show(Facility $facility): View
+    public function show(Request $request, Facility $facility): View
     {
+        // Fasilitas nonaktif hanya dapat dilihat Admin
+        abort_unless($facility->facility_status === 'active' || $request->user()?->role?->role_name === Role::ADMIN, 404);
+
         $facility->load([
             'category', 'kelurahan', 'kecamatan', 'kotaWilayah', 'provinsi',
             'facilityAccessibilities' => fn ($items) => $items->with('accessibilityType')
@@ -208,7 +212,8 @@ class FacilityController extends Controller
             return response()->json(['error' => $validator->errors()->first()], 422);
         }
 
-        $query = Facility::with(['category', 'kotaWilayah', 'kecamatan'])
+        $query = Facility::where('facility_status', 'active')
+            ->with(['category', 'kotaWilayah', 'kecamatan'])
             ->whereNotNull('latitude')
             ->whereNotNull('longitude');
 
