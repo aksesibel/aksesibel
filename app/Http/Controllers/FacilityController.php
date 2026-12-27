@@ -10,6 +10,7 @@ use App\Models\FacilityAccessibility;
 use App\Models\FacilityCategory;
 use App\Models\Region;
 use App\Models\Report;
+use App\Services\OperatingHours;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -380,7 +381,7 @@ class FacilityController extends Controller
         $data = $request->validated();
 
         if (isset($data['operating_hours'])) {
-            $data['operating_hours'] = json_encode($data['operating_hours']);
+            $data['operating_hours'] = json_encode(OperatingHours::normalize($data['operating_hours']));
         }
 
         if (! empty($data['latitude']) && ! empty($data['longitude'])) {
@@ -422,7 +423,7 @@ class FacilityController extends Controller
         $data = $request->validated();
 
         if (isset($data['operating_hours'])) {
-            $data['operating_hours'] = json_encode($data['operating_hours']);
+            $data['operating_hours'] = json_encode(OperatingHours::normalize($data['operating_hours']));
         }
 
         if (! empty($data['latitude']) && ! empty($data['longitude'])) {

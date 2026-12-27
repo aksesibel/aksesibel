@@ -188,7 +188,7 @@
         {{-- Jam Operasional --}}
         @if($facility->operating_hours)
         @php
-            $hours   = json_decode($facility->operating_hours, true) ?? [];
+            $hours   = \App\Services\OperatingHours::fromJson($facility->operating_hours);
             $hariMap = ['senin'=>'Senin','selasa'=>'Selasa','rabu'=>'Rabu','kamis'=>'Kamis','jumat'=>'Jumat','sabtu'=>'Sabtu','minggu'=>'Minggu'];
             $hariIni = strtolower(now()->locale('id')->dayName);
         @endphp
