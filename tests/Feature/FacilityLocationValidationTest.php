@@ -207,6 +207,18 @@ class FacilityLocationValidationTest extends TestCase
         $this->assertNull(session('coord_warning'));
     }
 
+    public function test_fasilitas_di_garis_khatulistiwa_mencatat_waktu_koordinat(): void
+    {
+        $this->post(route('admin.facilities.store'), $this->payload(['latitude' => '0', 'longitude' => '109.3225']))
+            ->assertSessionHasNoErrors()
+            ->assertSessionMissing('coord_warning');
+
+        $facility = Facility::firstOrFail();
+
+        $this->assertTrue($facility->hasCoordinates());
+        $this->assertNotNull($facility->coordinate_updated_at);
+    }
+
     public function test_waktu_koordinat_tidak_berubah_jika_titiknya_sama(): void
     {
         $facility = $this->makeFacilityWithOldCoordinates();
