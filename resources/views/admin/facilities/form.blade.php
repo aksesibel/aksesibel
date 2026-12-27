@@ -442,6 +442,8 @@
                             $is24 = $dayData && isset($dayData['buka_24_jam']);
                             $openVal = $dayData['open'] ?? '';
                             $closeVal = $dayData['close'] ?? '';
+                            // Input jam di browser tidak mengenal 24:00
+                            $closeVal = $closeVal === '24:00' ? '00:00' : $closeVal;
                         @endphp
                         <div x-data="{ mode: '{{ $isClosed ? 'tutup' : ($is24 ? '24jam' : 'custom') }}' }"
                             class="flex flex-wrap items-center gap-3 py-2 border-b border-[#F1F5F9] last:border-0">

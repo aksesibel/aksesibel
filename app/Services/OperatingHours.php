@@ -8,6 +8,8 @@ namespace App\Services;
  */
 class OperatingHours
 {
+    public const DAYS = ['senin', 'selasa', 'rabu', 'kamis', 'jumat', 'sabtu', 'minggu'];
+
     /**
      * Ubah isian form (type: custom, 24jam, tutup) ke format penyimpanan.
      *
@@ -42,7 +44,12 @@ class OperatingHours
         return match (true) {
             $type === 'tutup' || isset($day['closed']) => ['closed' => true],
             $type === '24jam' || isset($day['buka_24_jam']) => ['buka_24_jam' => true],
-            default => ['open' => $day['open'] ?? null, 'close' => $day['close'] ?? null],
+            default => ['open' => self::time($day['open'] ?? null), 'close' => self::time($day['close'] ?? null)],
         };
+    }
+
+    private static function time(mixed $value): ?string
+    {
+        return is_string($value) ? $value : null;
     }
 }
