@@ -36,6 +36,21 @@ class CategoryPageTest extends TestCase
             ->assertSee('Informasi sarana belum tercatat.');
     }
 
+    public function test_search_finds_region_names_and_postal_codes_within_the_category(): void
+    {
+        $regions = $this->makeRegionChain();
+        $location = ['province_id' => $regions['province']->region_id, 'region_id' => $regions['village']->region_id, 'postal_code' => '40111'];
+        $facility = $this->makeFacility(['name' => 'Halte Mawar'] + $location);
+        $this->makeFacility(['name' => 'Halte Melati', 'category_id' => $facility->category_id]);
+        $this->makeFacility(['name' => 'Taman Kategori Lain'] + $location);
+
+        foreach (['Provinsi Uji', 'Kelurahan Uji', '40111'] as $search) {
+            $this->get(route('categories.show', ['slug' => $facility->category->slug, 'q' => $search]))
+                ->assertOk()
+                ->assertViewHas('facilities', fn ($facilities) => $facilities->pluck('name')->all() === ['Halte Mawar']);
+        }
+    }
+
     public function test_query_count_does_not_grow_with_the_number_of_facilities(): void
     {
         $regions = $this->makeRegionChain();

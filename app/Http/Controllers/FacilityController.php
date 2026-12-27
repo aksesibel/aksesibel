@@ -136,20 +136,6 @@ class FacilityController extends Controller
         return view('facilities.show', compact('facility', 'activeReports'));
     }
 
-    /** Pencarian teks untuk daftar, peta, dan panel admin, termasuk nama wilayah (provinsi/kota/kecamatan/kelurahan). */
-    private function searchFacilities(Builder $query, string $search): void
-    {
-        $regionIds = $this->orWhereContains(Region::query(), ['name'], $search)->pluck('region_id');
-
-        $query->where(function ($q) use ($search, $regionIds) {
-            $this->orWhereContains($q, ['name', 'address', 'city', 'postal_code'], $search)
-                ->orWhereIn('province_id', $regionIds)
-                ->orWhereIn('city_region_id', $regionIds)
-                ->orWhereIn('district_id', $regionIds)
-                ->orWhereIn('region_id', $regionIds);
-        });
-    }
-
     /** @return array{sarana?: list<int>, kondisi?: list<string>, pemeriksaan?: string|null} */
     private function accessibilityFilters(Request $request, Builder $facilities): array
     {
