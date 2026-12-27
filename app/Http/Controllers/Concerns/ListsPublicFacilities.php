@@ -19,4 +19,20 @@ trait ListsPublicFacilities
                     ->where('condition_status', FacilityAccessibility::CONDITION_GOOD),
             ]);
     }
+
+    /**
+     * Cari teks di beberapa kolom apa adanya: % dan _ dari pengguna bukan wildcard.
+     *
+     * @param  list<string>  $columns
+     */
+    protected function orWhereContains(Builder $query, array $columns, string $search): Builder
+    {
+        $pattern = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $search).'%';
+
+        foreach ($columns as $column) {
+            $query->orWhereRaw($query->getQuery()->getGrammar()->wrap($column)." like ? escape '!'", [$pattern]);
+        }
+
+        return $query;
+    }
 }

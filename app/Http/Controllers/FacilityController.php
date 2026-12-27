@@ -139,13 +139,10 @@ class FacilityController extends Controller
     /** Pencarian teks untuk daftar, peta, dan panel admin, termasuk nama wilayah (provinsi/kota/kecamatan/kelurahan). */
     private function searchFacilities(Builder $query, string $search): void
     {
-        $regionIds = Region::where('name', 'like', "%{$search}%")->pluck('region_id');
+        $regionIds = $this->orWhereContains(Region::query(), ['name'], $search)->pluck('region_id');
 
         $query->where(function ($q) use ($search, $regionIds) {
-            $q->where('name', 'like', "%{$search}%")
-                ->orWhere('address', 'like', "%{$search}%")
-                ->orWhere('city', 'like', "%{$search}%")
-                ->orWhere('postal_code', 'like', "%{$search}%")
+            $this->orWhereContains($q, ['name', 'address', 'city', 'postal_code'], $search)
                 ->orWhereIn('province_id', $regionIds)
                 ->orWhereIn('city_region_id', $regionIds)
                 ->orWhereIn('district_id', $regionIds)
