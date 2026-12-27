@@ -18,6 +18,8 @@
             </a>
         </div>
 
+        <x-coordinate-warning />
+
         {{-- Search --}}
         <form method="GET" action="{{ route('admin.facilities.index') }}" role="search" aria-label="Cari fasilitas"
             class="mb-6 flex gap-3 flex-wrap">
